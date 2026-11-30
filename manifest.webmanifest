@@ -1,0 +1,18 @@
+{
+  "name": "Dilation Timer",
+  "short_name": "Dilation",
+  "description": "Multi-size dilation timer with custom library, per-step durations, and local browser storage.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
