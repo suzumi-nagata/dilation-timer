@@ -1,5 +1,16 @@
-const CACHE_NAME = "dilation-timer-v2";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./favicon.png", "./apple-touch-icon.png"];
+const CACHE_NAME = "dilation-timer-v4";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./favicon.ico",
+  "./favicon.png",
+  "./favicon-16x16.png",
+  "./favicon-32x32.png",
+  "./apple-touch-icon.png",
+  "./android-chrome-192x192.png",
+  "./android-chrome-512x512.png"
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -28,5 +39,17 @@ self.addEventListener("fetch", (event) => {
         return res;
       })
       .catch(() => caches.match(event.request).then((hit) => hit || caches.match("./index.html")))
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow("./");
+    })
   );
 });

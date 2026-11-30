@@ -9,10 +9,29 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="Dilation" />
+<link rel="icon" type="image/x-icon" href="./favicon.ico" />
+<link rel="shortcut icon" type="image/x-icon" href="./favicon.ico" />
+<link rel="icon" type="image/png" href="./favicon.png" />
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="./android-chrome-192x192.png" />
+<link rel="icon" type="image/png" sizes="512x512" href="./android-chrome-512x512.png" />
 <link rel="manifest" href="./manifest.webmanifest" />
-<link rel="icon" href="./favicon.png" type="image/png" />
-<link rel="icon" href="./favicon.ico" sizes="any" />
-<link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+<script>
+  // Share the light/dark preference with the main blog and garden
+  // (both store it in localStorage under "theme").
+  (function () {
+    var theme;
+    try { theme = localStorage.getItem("theme"); } catch (_) {}
+    if (theme !== "light" && theme !== "dark") {
+      theme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
+    document.documentElement.setAttribute("data-theme", theme);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "light" ? "#faf4ed" : "#020617");
+  })();
+</script>
 <style>
   :root {
     /* Nebula Glass (dark) */
@@ -525,6 +544,7 @@
       <h1>Dilation timer</h1>
     </div>
     <div class="header-actions">
+      <button class="btn btn-sm" id="btnDilationAlerts" title="Toggle completion notifications">📲 Alerts off</button>
       <button class="btn btn-sm" id="btnDilationMute">🔔 Chime on</button>
       <button class="btn btn-sm" id="btnTheme" title="Toggle light/dark theme">◐</button>
     </div>
@@ -604,7 +624,7 @@
 
 <script>
 (() => {
-  const THEME_KEY = "dilation-timer-theme";
+  const THEME_KEY = "theme"; // shared with the main blog and garden
   const LIB_KEY = "dilation-timer-library-v1";
   const ROUTINE_KEY = "dilation-timer-routine-v1";
   const MUTE_KEY = "dilation-timer-muted";
@@ -639,19 +659,37 @@
     toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
-  // Theme
+  // Theme (shared with the main blog and garden via localStorage "theme")
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  const themeQuery = window.matchMedia("(prefers-color-scheme: light)");
+  function getSavedTheme() {
+    try {
+      const t = localStorage.getItem(THEME_KEY);
+      if (t === "light" || t === "dark") return t;
+    } catch (_) {}
+    return null;
+  }
+  function systemTheme() {
+    return themeQuery.matches ? "light" : "dark";
+  }
   function applyTheme(t) {
     document.documentElement.dataset.theme = t;
     if (themeColorMeta) themeColorMeta.setAttribute("content", t === "light" ? "#faf4ed" : "#020617");
   }
-  const savedTheme = localStorage.getItem(THEME_KEY);
-  const initialTheme = savedTheme || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-  applyTheme(initialTheme);
+  applyTheme(getSavedTheme() || systemTheme());
   document.getElementById("btnTheme").addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     applyTheme(next);
-    localStorage.setItem(THEME_KEY, next);
+    try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
+  });
+  // Follow changes made in the blog or another timer tab.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== null && e.key !== THEME_KEY) return;
+    applyTheme(getSavedTheme() || systemTheme());
+  });
+  // Match the blog: follow the OS only while no explicit choice is saved.
+  themeQuery.addEventListener("change", () => {
+    if (!getSavedTheme()) applyTheme(systemTheme());
   });
 
   // State
