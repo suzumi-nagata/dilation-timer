@@ -693,20 +693,20 @@
 
   const TRANSITION_PHRASES = [
     "Nice work on {done}! Breathe, reset, and say hello to {next} when you're ready.",
-    "{done} is done. Shake it out — {next} is waiting.",
+    "{done} is done. Shake it out; {next} is waiting.",
     "Upgrade unlocked: {next}. Take a breath, then press start.",
     "That's {done} handled. Little victory wiggle, then on to {next}.",
-    "{done} complete. One step closer — next up is {next}.",
+    "{done} complete. One step closer; next up is {next}.",
     "Breathe. Reset. {next} can wait until you're ready.",
     "Achievement unlocked: {done} survived. {next} awaits.",
     "Nice. {done} down. Stretch, sip some water, then {next}.",
-    "Level up! You've reached {next}. No rush — start when you're ready.",
+    "Level up! You've reached {next}. No rush. Start when you're ready.",
     "Bye for now, {done}. Hello, {next}."
   ];
   const FINISH_PHRASES = [
-    "Session complete! You did it — go be proud of yourself.",
+    "Session complete! You did it. Go be proud of yourself.",
     "All done. Nice work. Time to relax.",
-    "That's a wrap. You showed up and finished — huge win.",
+    "That's a wrap. You showed up and finished. Huge win.",
     "Final size done! Treat yourself to something nice.",
     "Session finished. Your future self says thank you.",
     "Done! Give yourself a round of applause, or at least a satisfied sigh."
@@ -1077,7 +1077,7 @@
       saveSessionState();
       renderUi("Session finished.");
       if (dilationCoachOn) showCoachLine(finishPhrase());
-      notifyCompletion("Session complete", "Nice work — you can relax now.");
+      notifyCompletion("Session complete", "Nice work. You can relax now.");
     }
   }
 
