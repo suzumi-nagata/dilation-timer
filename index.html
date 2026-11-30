@@ -155,6 +155,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 12px;
   }
 
@@ -188,7 +189,10 @@
   .header-actions {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 8px;
+    margin-left: auto;
   }
 
   .btn {
@@ -517,6 +521,8 @@
 
   @media (max-width: 720px) {
     header { padding: 10px 14px; }
+    .header-actions { gap: 6px; }
+    .header-actions .btn { padding: 5px 9px; font-size: 12px; }
     main { padding: 14px 12px 48px; }
     .dilation-hero { padding: 22px 14px; gap: 14px; }
     .dilation-controls {
@@ -546,6 +552,7 @@
     <div class="header-actions">
       <button class="btn btn-sm" id="btnDilationAlerts" title="Toggle completion notifications">📲 Alerts off</button>
       <button class="btn btn-sm" id="btnDilationMute">🔔 Chime on</button>
+      <button class="btn btn-sm" id="btnDilationCoach" title="Toggle motivational messages">💬 Messages on</button>
       <button class="btn btn-sm" id="btnTheme" title="Toggle light/dark theme">◐</button>
     </div>
   </div>
@@ -628,6 +635,7 @@
   const LIB_KEY = "dilation-timer-library-v1";
   const ROUTINE_KEY = "dilation-timer-routine-v1";
   const MUTE_KEY = "dilation-timer-muted";
+  const COACH_KEY = "dilation-timer-coach";
   const SESSION_KEY = "dilation-timer-session-v1";
 
   const DEFAULT_LIBRARY = [
@@ -641,6 +649,39 @@
     { uid: "step-1", sizeId: "s1", minutes: 5 },
     { uid: "step-2", sizeId: "s2", minutes: 10 }
   ];
+
+  const DEFAULT_COACH_MESSAGES = [
+    "Keep pushing! Feel the stretch! Let's go deeper!",
+    "Breathe in slowly... and out even slower. There you go.",
+    "Relax your shoulders. Unclench your jaw. Let your face go soft.",
+    "You're doing great. This is the unglamorous, important part.",
+    "Tiny progress is still progress. You're proof.",
+    "One minute at a time. That's the whole trick.",
+    "If it helps, imagine the timer is cheering for you. It is.",
+    "You've already done the hardest part: starting.",
+    "Put on your favorite song. You're in a training montage now.",
+    "No rush. Slow is smooth, and smooth is steady.",
+    "If you feel yourself tensing up, exhale and soften.",
+    "You deserve the same patience you'd give a friend.",
+    "Look away from the screen for a second. Your eyes will thank you.",
+    "Wiggle your toes. Drop your shoulders. Better, right?",
+    "Hydrate. Stretch. Unclench. You know the drill.",
+    "Your future self is going to be so grateful.",
+    "You're basically a houseplant with more complicated needs. Water and patience.",
+    "This counts as self-care. Because it is.",
+    "The timer's got the timing. You've got the rest.",
+    "If anyone asks, you're doing very important stretches.",
+    "Narrate this like a nature documentary: 'The human, in its natural habitat, stretches...'",
+    "Showing up for yourself counts as a personality trait. A good one.",
+    "You're a champion. A very relaxed champion.",
+    "There's no perfect way to do this. Showing up is the way.",
+    "Let your body set the pace. It's the expert here.",
+    "Breathe out longer than you breathe in. Try it now.",
+    "Keep going. You're closer than you were a minute ago.",
+    "Stretch like you mean it."
+  ];
+  const COACH_MIN_DELAY_MS = 60000;
+  const COACH_MAX_DELAY_MS = 100000;
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -710,6 +751,12 @@
   })();
 
   let dilationMuted = localStorage.getItem(MUTE_KEY) === "1";
+  let dilationCoachOn = localStorage.getItem(COACH_KEY) !== "0";
+  let coachMessages = DEFAULT_COACH_MESSAGES;
+  let coachNextAt = 0;
+  let coachHasShown = false;
+  let coachQueue = [];
+  let lastCoachMessage = "";
   let dilationIdx = 0;
   let dilationCompleted = new Set();
   let dilationRunning = false;
@@ -810,6 +857,45 @@
     } catch (_) {}
   }
 
+  function coachDelay() {
+    return COACH_MIN_DELAY_MS + Math.random() * (COACH_MAX_DELAY_MS - COACH_MIN_DELAY_MS);
+  }
+
+  function nextCoachMessage() {
+    if (!coachQueue.length) {
+      coachQueue = coachMessages.slice();
+      for (let i = coachQueue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [coachQueue[i], coachQueue[j]] = [coachQueue[j], coachQueue[i]];
+      }
+      // Avoid showing the same line twice in a row across a reshuffle.
+      if (coachQueue.length > 1 && coachQueue[coachQueue.length - 1] === lastCoachMessage) {
+        [coachQueue[0], coachQueue[coachQueue.length - 1]] = [coachQueue[coachQueue.length - 1], coachQueue[0]];
+      }
+    }
+    lastCoachMessage = coachQueue.pop();
+    return lastCoachMessage;
+  }
+
+  function showCoachLine(text) {
+    const msg = text || nextCoachMessage();
+    showToast("💬 " + msg);
+    const status = document.getElementById("dilationStatusText");
+    if (status && dilationRunning) status.textContent = "💬 " + msg;
+  }
+
+  // Load the editable phrase list; fall back to the built-in lines if unavailable.
+  fetch("./support_messages.json", { cache: "no-cache" })
+    .then(res => res.ok ? res.json() : null)
+    .then(list => {
+      if (!Array.isArray(list)) return;
+      const cleaned = list.filter(m => typeof m === "string" && m.trim()).map(m => m.trim());
+      if (!cleaned.length) return;
+      coachMessages = cleaned;
+      coachQueue = [];
+    })
+    .catch(() => {});
+
   function formatMmSs(sec) {
     const s = Math.max(0, Math.ceil(sec));
     const m = String(Math.floor(s / 60)).padStart(2, "0");
@@ -826,6 +912,8 @@
     dilationEndMs = 0;
     clearInterval(dilationTimer);
     releaseWakeLock();
+    coachHasShown = false;
+    coachNextAt = 0;
     dilationTotalStageSec = Math.max(1, Math.round((Number(cur.minutes) || 5) * 60));
     dilationRemainingSec = dilationTotalStageSec;
     saveSessionState();
@@ -859,6 +947,13 @@
     acquireWakeLock();
     saveSessionState();
     renderUi("Running.");
+    if (dilationCoachOn) {
+      if (!coachHasShown) {
+        showCoachLine();
+        coachHasShown = true;
+      }
+      coachNextAt = Date.now() + coachDelay();
+    }
   }
 
   function toggleTimer() {
@@ -874,6 +969,8 @@
     dilationEndMs = 0;
     clearInterval(dilationTimer);
     releaseWakeLock();
+    coachHasShown = false;
+    coachNextAt = 0;
     if (dilationIdx + 1 < steps.length) {
       if (!silent) playChime(false);
       const nextIdx = dilationIdx + 1;
@@ -917,6 +1014,7 @@
           dilationTimer = setInterval(tick, 200);
           acquireWakeLock();
           renderUi("Running.");
+          coachNextAt = dilationCoachOn ? Date.now() + coachDelay() : 0;
         } else {
           completeCurrentStage(true);
         }
@@ -950,6 +1048,10 @@
       completeCurrentStage();
     } else {
       renderClockOnly();
+      if (dilationCoachOn && coachNextAt && Date.now() >= coachNextAt) {
+        showCoachLine();
+        coachNextAt = Date.now() + coachDelay();
+      }
     }
   }
 
@@ -990,6 +1092,7 @@
       ? "⏸ Pause"
       : (dilationSessionDone ? "▶ Start again" : "▶ Start");
     document.getElementById("btnDilationMute").textContent = dilationMuted ? "🔇 Muted" : "🔔 Chime on";
+    document.getElementById("btnDilationCoach").textContent = dilationCoachOn ? "💬 Messages on" : "🔕 Messages off";
     if (statusMsg !== null) {
       document.getElementById("dilationStatusText").textContent = statusMsg;
     }
@@ -1088,6 +1191,18 @@
   document.getElementById("btnDilationMute").addEventListener("click", () => {
     dilationMuted = !dilationMuted;
     localStorage.setItem(MUTE_KEY, dilationMuted ? "1" : "0");
+    renderUi(null);
+  });
+  document.getElementById("btnDilationCoach").addEventListener("click", () => {
+    dilationCoachOn = !dilationCoachOn;
+    try { localStorage.setItem(COACH_KEY, dilationCoachOn ? "1" : "0"); } catch (_) {}
+    if (!dilationCoachOn) {
+      coachNextAt = 0;
+    } else if (dilationRunning) {
+      showCoachLine();
+      coachHasShown = true;
+      coachNextAt = Date.now() + coachDelay();
+    }
     renderUi(null);
   });
 
