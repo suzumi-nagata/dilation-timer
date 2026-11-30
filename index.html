@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dilation Timer</title>
+<meta name="description" content="Multi-size dilation timer with custom dilator library, per-step durations, keyboard/tap controls, and local browser storage." />
+<style>
+  :root {
+    /* Nebula Glass (dark) */
+    --bg: #020617;
+    --bg-elev: #0b1124;
+    --bg-card: rgba(15, 23, 42, 0.72);
+    --bg-solid: #0f172a;
+    --bg-hover: rgba(255, 255, 255, 0.08);
+    --border: rgba(255, 255, 255, 0.11);
+    --text: #f1f5f9;
+    --text-muted: #cbd5e1;
+    --text-dim: #94a3b8;
+    --accent: #b063e0;
+    --accent-hover: #c485f6;
+    --green: #34d399;
+    --red: #f87171;
+    --pink: #dbabff;
+    --shadow: 0 10px 24px -3px rgba(0, 0, 0, 0.5);
+    --radius: 12px;
+    --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-heading: "Space Grotesk", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  [data-theme="light"] {
+    /* Rosé Pine Dawn (light) */
+    --bg: #faf4ed;
+    --bg-elev: #fffaf3;
+    --bg-card: rgba(255, 250, 243, 0.78);
+    --bg-solid: #fffaf3;
+    --bg-hover: rgba(242, 233, 225, 0.75);
+    --border: rgba(121, 117, 147, 0.22);
+    --text: #34304f;
+    --text-muted: #595575;
+    --text-dim: #79758f;
+    --accent: #125672;
+    --accent-hover: #1a5168;
+    --green: #286983;
+    --red: #b4637a;
+    --pink: #b4637a;
+    --shadow: 0 10px 20px -4px rgba(52, 48, 79, 0.09);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    background-image: radial-gradient(
+      circle at center,
+      rgba(30, 58, 138, 0.3) 0%,
+      rgba(15, 23, 42, 0.5) 40%,
+      var(--bg) 100%
+    );
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+    position: relative;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  [data-theme="light"] body {
+    background-color: #faf4ed;
+    background-image: radial-gradient(
+      circle at center,
+      rgba(215, 130, 126, 0.14) 0%,
+      rgba(255, 250, 243, 0.35) 40%,
+      #faf4ed 100%
+    );
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 400px 400px;
+    opacity: 0.04;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 20px 20px 60px;
+  }
+
+  h1, h2 { font-family: var(--font-heading); }
+
+  button, input, select {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  select option {
+    background: var(--bg-solid);
+    color: var(--text);
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: color-mix(in srgb, var(--bg-elev) 78%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+  }
+
+  .header-inner {
+    max-width: 820px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .back-link {
+    font-size: 13px;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .back-link:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s;
+  }
+
+  .btn:hover { background: var(--bg-hover); border-color: var(--accent); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.1); background: var(--accent); }
+  .btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
+
+  .btn-lg {
+    padding: 12px 22px;
+    min-height: 48px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 11px;
+    justify-content: center;
+  }
+
+  .icon-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    border-radius: 6px;
+    cursor: pointer;
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    transition: background 0.12s, color 0.12s;
+  }
+
+  .icon-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
+  .icon-btn:disabled { opacity: 0.35; cursor: default; }
+
+  .panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .section-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--bg-hover);
+    color: var(--text-muted);
+  }
+
+  .dilation-wrap {
+    max-width: 820px;
+    margin: 0 auto;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .dilation-stages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .stage-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--bg-card);
+    border: 2px solid var(--border);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.15s;
+  }
+
+  .stage-pill.active {
+    transform: translateY(-1px);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+
+  .stage-pill.done {
+    opacity: 0.72;
+    border-color: var(--green);
+  }
+
+  .stage-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dilation-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 28px 20px;
+    gap: 16px;
+    background: radial-gradient(circle at top, color-mix(in srgb, var(--pink) 10%, var(--bg-card)), var(--bg-card));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .dilation-hero.running {
+    border-color: color-mix(in srgb, var(--green) 60%, var(--border));
+  }
+
+  .dilation-clock {
+    font-family: var(--mono);
+    font-size: clamp(64px, 15vw, 104px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    user-select: none;
+    padding: 6px 14px;
+    border-radius: 14px;
+    transition: background 0.15s;
+  }
+
+  .dilation-clock:hover { background: color-mix(in srgb, var(--bg-hover) 60%, transparent); }
+
+  .dilation-progress {
+    width: 100%;
+    max-width: 520px;
+    height: 12px;
+    border-radius: 999px;
+    background: var(--bg-hover);
+    overflow: hidden;
+  }
+
+  .dilation-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s linear;
+  }
+
+  .dilation-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .kbd-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--bg-hover);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .routine-row,
+  .lib-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--bg) 55%, transparent);
+    border: 1px solid var(--border);
+    cursor: grab;
+    transition: border-color 0.12s, background 0.12s, opacity 0.12s;
+  }
+
+  .routine-row.dragging,
+  .lib-row.dragging { opacity: 0.4; }
+
+  .routine-row.drag-over,
+  .lib-row.drag-over {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  }
+
+  .drag-handle {
+    color: var(--text-dim);
+    font-size: 15px;
+    letter-spacing: -1px;
+    user-select: none;
+    cursor: grab;
+    padding: 4px 2px;
+  }
+
+  .routine-select {
+    flex: 1;
+    min-width: 120px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    min-height: 38px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .min-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2px;
+  }
+
+  .min-stepper button {
+    border: none;
+    background: transparent;
+    color: var(--text);
+    width: 30px;
+    height: 32px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .min-stepper button:hover { background: var(--bg-hover); }
+
+  .min-stepper input {
+    width: 44px;
+    text-align: center;
+    border: none;
+    background: transparent;
+    font-family: var(--mono);
+    font-weight: 700;
+    outline: none;
+  }
+
+  .lib-row input[type="text"] {
+    flex: 1;
+    min-width: 120px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    min-height: 38px;
+    outline: none;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--bg-solid);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    font-size: 13px;
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: all 0.2s;
+    z-index: 80;
+  }
+
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 720px) {
+    header { padding: 10px 14px; }
+    main { padding: 14px 12px 48px; }
+    .dilation-hero { padding: 22px 14px; gap: 14px; }
+    .dilation-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    #btnDilationToggle {
+      grid-column: 1 / -1;
+      min-height: 56px;
+      font-size: 17px;
+    }
+    .kbd-hint { display: none; }
+    .routine-row { flex-wrap: wrap; gap: 8px; }
+    .routine-select { min-width: 150px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <a class="back-link" href="https://suzumi-nagata.github.io/tools/">← Tools</a>
+      <h1>Dilation timer</h1>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-sm" id="btnDilationMute">🔔 Chime on</button>
+      <button class="btn btn-sm" id="btnTheme" title="Toggle light/dark theme">◐</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="dilation-wrap">
+    <div class="section-sub" style="text-align:center;">
+      Press <kbd>Space</kbd> to start or pause. The timer stops automatically between sizes.
+    </div>
+
+    <div id="dilationStages" class="dilation-stages"></div>
+
+    <div id="dilationHero" class="dilation-hero">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;">
+        <span id="dilationActiveDot" class="stage-dot" style="width:14px;height:14px;"></span>
+        <strong id="dilationStageLabel" style="font-size:19px;">Size 1</strong>
+        <span id="dilationStageStep" class="badge"></span>
+        <span id="dilationTotalBadge" class="badge"></span>
+      </div>
+
+      <div id="dilationClock" class="dilation-clock" title="Tap or press Space to start or pause">05:00</div>
+
+      <div class="dilation-progress">
+        <div id="dilationProgressFill" class="dilation-progress-fill" style="width:0%;"></div>
+      </div>
+
+      <div id="dilationStatusText" class="section-sub">Ready. Press Space or tap the timer to start.</div>
+
+      <div class="dilation-controls">
+        <button class="btn btn-lg btn-primary" id="btnDilationToggle">▶ Start</button>
+        <button class="btn btn-lg" id="btnDilationPlus1" title="Add 1 minute to current size">+1 min</button>
+        <button class="btn btn-lg" id="btnDilationNext" title="Advance to next size (N)">Next size →</button>
+        <button class="btn btn-lg" id="btnDilationResetStage" title="Reset current size (R)">↺ Reset size</button>
+        <button class="btn btn-lg" id="btnDilationResetAll" title="Reset entire session">↺ Reset session</button>
+      </div>
+
+      <div class="kbd-hint">
+        <kbd>Space</kbd> start/pause, <kbd>N</kbd> next size, <kbd>R</kbd> reset size, or tap the timer.
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="section-head">
+        <div>
+          <h2>Session routine</h2>
+          <div class="section-sub">Pick a size and duration for each step. Drag rows or use the arrows to reorder.</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="btnAddRoutineStep">+ Add step</button>
+      </div>
+      <div id="dilationRoutineList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+
+    <details class="panel" id="dilationLibraryDetails" open>
+      <summary style="cursor:pointer;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:space-between;list-style:none;">
+        <span>Dilator library</span>
+        <span class="badge">Toggle</span>
+      </summary>
+      <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+        <div class="section-sub">Edit your sizes and order them from smallest to largest. Saved locally in this browser.</div>
+        <div id="dilationLibraryList" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-primary" id="btnAddDilatorLib">+ Add size</button>
+        </div>
+      </div>
+    </details>
+  </div>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  const THEME_KEY = "dilation-timer-theme";
+  const LIB_KEY = "dilation-timer-library-v1";
+  const ROUTINE_KEY = "dilation-timer-routine-v1";
+  const MUTE_KEY = "dilation-timer-muted";
+
+  const DEFAULT_LIBRARY = [
+    { id: "s1", name: "Size 1", color: "#a855f7" },
+    { id: "s2", name: "Size 2", color: "#38bdf8" },
+    { id: "s3", name: "Size 3", color: "#34d399" },
+    { id: "s4", name: "Size 4", color: "#fb923c" }
+  ];
+
+  const DEFAULT_ROUTINE = [
+    { uid: "step-1", sizeId: "s1", minutes: 5 },
+    { uid: "step-2", sizeId: "s2", minutes: 10 }
+  ];
+
+  function esc(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  // Theme
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  const initialTheme = savedTheme || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  document.documentElement.dataset.theme = initialTheme;
+  document.getElementById("btnTheme").addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem(THEME_KEY, next);
+  });
+
+  // State
+  let dilatorLibrary = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LIB_KEY) || "null");
+      if (Array.isArray(saved) && saved.length) return saved;
+    } catch (_) {}
+    return DEFAULT_LIBRARY.map(s => ({ ...s }));
+  })();
+
+  let dilatorRoutine = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(ROUTINE_KEY) || "null");
+      if (Array.isArray(saved) && saved.length) return saved;
+    } catch (_) {}
+    return DEFAULT_ROUTINE.map(s => ({ ...s }));
+  })();
+
+  let dilationMuted = localStorage.getItem(MUTE_KEY) === "1";
+  let dilationIdx = 0;
+  let dilationCompleted = new Set();
+  let dilationRunning = false;
+  let dilationRemainingSec = 300;
+  let dilationTotalStageSec = 300;
+  let dilationEndMs = 0;
+  let dilationTimer = null;
+  let dilationSessionDone = false;
+  let wakeLockSentinel = null;
+
+  function saveLibrary() {
+    localStorage.setItem(LIB_KEY, JSON.stringify(dilatorLibrary));
+  }
+
+  function saveRoutine() {
+    localStorage.setItem(ROUTINE_KEY, JSON.stringify(dilatorRoutine));
+  }
+
+  function findDilator(sizeId) {
+    return dilatorLibrary.find(d => d.id === sizeId) || dilatorLibrary[0] || { id: "x", name: "Size", color: "#b063e0" };
+  }
+
+  function resolvedRoutine() {
+    if (!dilatorRoutine.length) {
+      dilatorRoutine = [{ uid: "step-" + Date.now(), sizeId: dilatorLibrary[0].id, minutes: 10 }];
+      saveRoutine();
+    }
+    return dilatorRoutine.map(step => {
+      const d = findDilator(step.sizeId);
+      return { ...step, name: d.name, color: d.color };
+    });
+  }
+
+  async function acquireWakeLock() {
+    try {
+      if ("wakeLock" in navigator && !wakeLockSentinel) {
+        wakeLockSentinel = await navigator.wakeLock.request("screen");
+        wakeLockSentinel.addEventListener("release", () => { wakeLockSentinel = null; });
+      }
+    } catch (_) {}
+  }
+
+  function releaseWakeLock() {
+    try {
+      if (wakeLockSentinel) {
+        wakeLockSentinel.release();
+        wakeLockSentinel = null;
+      }
+    } catch (_) {}
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && dilationRunning) {
+      acquireWakeLock();
+    }
+  });
+
+  function playChime(isFinal = false) {
+    if (dilationMuted) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      const notes = isFinal ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 659.25, 783.99];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        const t0 = ctx.currentTime + i * 0.22;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.18, t0 + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.85);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.9);
+      });
+    } catch (_) {}
+  }
+
+  function formatMmSs(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = String(Math.floor(s / 60)).padStart(2, "0");
+    const r = String(s % 60).padStart(2, "0");
+    return `${m}:${r}`;
+  }
+
+  function loadStage(idx, keepStatus = false) {
+    const steps = resolvedRoutine();
+    dilationIdx = Math.max(0, Math.min(idx, steps.length - 1));
+    const cur = steps[dilationIdx];
+    dilationRunning = false;
+    dilationSessionDone = false;
+    clearInterval(dilationTimer);
+    releaseWakeLock();
+    dilationTotalStageSec = Math.max(1, Math.round((Number(cur.minutes) || 5) * 60));
+    dilationRemainingSec = dilationTotalStageSec;
+    renderUi(keepStatus ? null : "Ready. Press Space or tap the timer to start.");
+  }
+
+  function pauseTimer(statusText = "Paused.") {
+    if (dilationRunning) {
+      dilationRemainingSec = Math.max(0, (dilationEndMs - Date.now()) / 1000);
+      dilationRunning = false;
+      clearInterval(dilationTimer);
+      releaseWakeLock();
+    }
+    renderUi(statusText);
+  }
+
+  function startTimer() {
+    if (dilationSessionDone) {
+      dilationCompleted.clear();
+      loadStage(0, true);
+    }
+    if (dilationRemainingSec <= 0) {
+      loadStage(dilationIdx, true);
+    }
+    dilationRunning = true;
+    dilationEndMs = Date.now() + dilationRemainingSec * 1000;
+    clearInterval(dilationTimer);
+    dilationTimer = setInterval(tick, 200);
+    acquireWakeLock();
+    renderUi("Running.");
+  }
+
+  function toggleTimer() {
+    if (dilationRunning) pauseTimer();
+    else startTimer();
+  }
+
+  function completeCurrentStage() {
+    const steps = resolvedRoutine();
+    const cur = steps[dilationIdx];
+    dilationCompleted.add(cur.uid);
+    dilationRunning = false;
+    clearInterval(dilationTimer);
+    releaseWakeLock();
+    if (dilationIdx + 1 < steps.length) {
+      playChime(false);
+      const nextIdx = dilationIdx + 1;
+      const next = steps[nextIdx];
+      loadStage(nextIdx, true);
+      renderUi(`${cur.name} done. Next: ${next.name} (${next.minutes}m). Press Space when ready.`);
+      showToast(`${cur.name} done. Next: ${next.name}`);
+    } else {
+      playChime(true);
+      dilationRemainingSec = 0;
+      dilationSessionDone = true;
+      renderUi("Session finished.");
+      showToast("Session finished");
+    }
+  }
+
+  function tick() {
+    if (!dilationRunning) return;
+    dilationRemainingSec = Math.max(0, (dilationEndMs - Date.now()) / 1000);
+    if (dilationRemainingSec <= 0) {
+      completeCurrentStage();
+    } else {
+      renderClockOnly();
+    }
+  }
+
+  function renderClockOnly() {
+    const steps = resolvedRoutine();
+    const cur = steps[dilationIdx] || steps[0];
+    const formatted = formatMmSs(dilationRemainingSec);
+    document.getElementById("dilationClock").textContent = formatted;
+    document.title = dilationRunning ? `${formatted} - ${cur.name} | Dilation Timer` : "Dilation Timer";
+    const pct = dilationTotalStageSec > 0
+      ? Math.min(100, Math.max(0, ((dilationTotalStageSec - dilationRemainingSec) / dilationTotalStageSec) * 100))
+      : 0;
+    const fill = document.getElementById("dilationProgressFill");
+    fill.style.width = `${pct.toFixed(1)}%`;
+    fill.style.background = cur.color || "var(--pink)";
+  }
+
+  function renderUi(statusMsg = null) {
+    const steps = resolvedRoutine();
+    if (dilationIdx >= steps.length) dilationIdx = 0;
+    const cur = steps[dilationIdx] || steps[0];
+    const totalMin = steps.reduce((a, s) => a + (Number(s.minutes) || 0), 0);
+
+    document.getElementById("dilationStages").innerHTML = steps.map((s, i) => `
+      <button type="button" class="stage-pill ${i === dilationIdx ? "active" : ""} ${dilationCompleted.has(s.uid) ? "done" : ""}" data-dilation-stage="${i}" style="${i === dilationIdx ? `border-color:${esc(s.color)}` : ""}">
+        <span class="stage-dot" style="background:${esc(s.color)}"></span>
+        <span>${dilationCompleted.has(s.uid) ? "✓ " : ""}${esc(s.name)}</span>
+        <span style="color:var(--text-muted);font-size:12px;">${s.minutes}m</span>
+      </button>
+    `).join("");
+
+    document.getElementById("dilationActiveDot").style.background = cur.color || "var(--pink)";
+    document.getElementById("dilationStageLabel").textContent = cur.name;
+    document.getElementById("dilationStageStep").textContent = `Step ${dilationIdx + 1} of ${steps.length}`;
+    document.getElementById("dilationTotalBadge").textContent = `Total ${totalMin}m`;
+    document.getElementById("dilationHero").classList.toggle("running", dilationRunning);
+    document.getElementById("btnDilationToggle").textContent = dilationRunning
+      ? "⏸ Pause"
+      : (dilationSessionDone ? "▶ Start again" : "▶ Start");
+    document.getElementById("btnDilationMute").textContent = dilationMuted ? "🔇 Muted" : "🔔 Chime on";
+    if (statusMsg !== null) {
+      document.getElementById("dilationStatusText").textContent = statusMsg;
+    }
+    renderClockOnly();
+    renderRoutine();
+    renderLibrary();
+  }
+
+  function renderRoutine() {
+    const steps = resolvedRoutine();
+    document.getElementById("dilationRoutineList").innerHTML = steps.map((s, idx) => `
+      <div class="routine-row" draggable="true" data-routine-idx="${idx}">
+        <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
+        <span class="stage-dot" style="background:${esc(s.color)};width:12px;height:12px;"></span>
+        <select class="routine-select" data-routine-field="sizeId" data-routine-row="${idx}">
+          ${dilatorLibrary.map(d => `<option value="${esc(d.id)}" ${d.id === s.sizeId ? "selected" : ""}>${esc(d.name)}</option>`).join("")}
+        </select>
+        <div class="min-stepper">
+          <button type="button" data-step-delta="-1" data-routine-row="${idx}" title="Decrease 1 min">−</button>
+          <input type="number" min="1" max="90" value="${s.minutes}" data-routine-field="minutes" data-routine-row="${idx}" aria-label="Minutes" />
+          <span style="font-size:11px;color:var(--text-muted);padding-right:2px;">m</span>
+          <button type="button" data-step-delta="1" data-routine-row="${idx}" title="Increase 1 min">+</button>
+        </div>
+        <div style="display:flex;gap:2px;">
+          <button type="button" class="icon-btn" data-routine-move="-1" data-routine-row="${idx}" title="Move up" ${idx === 0 ? "disabled" : ""}>↑</button>
+          <button type="button" class="icon-btn" data-routine-move="1" data-routine-row="${idx}" title="Move down" ${idx === steps.length - 1 ? "disabled" : ""}>↓</button>
+          <button type="button" class="icon-btn" data-routine-remove="${idx}" title="Remove step" ${steps.length <= 1 ? "disabled" : ""}>✕</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function renderLibrary() {
+    document.getElementById("dilationLibraryList").innerHTML = dilatorLibrary.map((d, idx) => `
+      <div class="lib-row" draggable="true" data-lib-idx="${idx}">
+        <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
+        <input type="color" data-lib-field="color" value="${esc(d.color)}" style="width:34px;height:34px;padding:1px;border:1px solid var(--border);border-radius:7px;background:var(--bg);cursor:pointer;flex-shrink:0;" />
+        <input type="text" data-lib-field="name" value="${esc(d.name)}" placeholder="Size name" />
+        <div style="display:flex;gap:2px;flex-shrink:0;">
+          <button type="button" class="icon-btn" data-lib-move="-1" data-lib-row="${idx}" title="Move up" ${idx === 0 ? "disabled" : ""}>↑</button>
+          <button type="button" class="icon-btn" data-lib-move="1" data-lib-row="${idx}" title="Move down" ${idx === dilatorLibrary.length - 1 ? "disabled" : ""}>↓</button>
+          <button type="button" class="icon-btn" data-lib-remove="${idx}" title="Remove from library" ${dilatorLibrary.length <= 1 ? "disabled" : ""}>✕</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function moveRoutineStep(fromIdx, toIdx) {
+    if (fromIdx === toIdx || toIdx < 0 || toIdx >= dilatorRoutine.length) return;
+    const activeUid = dilatorRoutine[dilationIdx]?.uid;
+    const [moved] = dilatorRoutine.splice(fromIdx, 1);
+    dilatorRoutine.splice(toIdx, 0, moved);
+    saveRoutine();
+    const newActiveIdx = dilatorRoutine.findIndex(s => s.uid === activeUid);
+    if (newActiveIdx >= 0) dilationIdx = newActiveIdx;
+    renderUi(null);
+  }
+
+  function moveLibraryItem(fromIdx, toIdx) {
+    if (fromIdx === toIdx || toIdx < 0 || toIdx >= dilatorLibrary.length) return;
+    const [moved] = dilatorLibrary.splice(fromIdx, 1);
+    dilatorLibrary.splice(toIdx, 0, moved);
+    saveLibrary();
+    renderUi(null);
+  }
+
+  // Controls
+  document.getElementById("dilationStages").addEventListener("click", (e) => {
+    const pill = e.target.closest("[data-dilation-stage]");
+    if (pill) loadStage(Number(pill.dataset.dilationStage));
+  });
+  document.getElementById("dilationClock").addEventListener("click", toggleTimer);
+  document.getElementById("btnDilationToggle").addEventListener("click", toggleTimer);
+  document.getElementById("btnDilationPlus1").addEventListener("click", () => {
+    dilationRemainingSec += 60;
+    dilationTotalStageSec += 60;
+    if (dilationRunning) dilationEndMs += 60000;
+    renderClockOnly();
+    showToast("+1 min added");
+  });
+  document.getElementById("btnDilationNext").addEventListener("click", () => {
+    const steps = resolvedRoutine();
+    if (dilationIdx + 1 < steps.length) {
+      dilationCompleted.add(steps[dilationIdx].uid);
+      loadStage(dilationIdx + 1);
+    } else {
+      completeCurrentStage();
+    }
+  });
+  document.getElementById("btnDilationResetStage").addEventListener("click", () => loadStage(dilationIdx));
+  document.getElementById("btnDilationResetAll").addEventListener("click", () => {
+    dilationCompleted.clear();
+    loadStage(0);
+  });
+  document.getElementById("btnDilationMute").addEventListener("click", () => {
+    dilationMuted = !dilationMuted;
+    localStorage.setItem(MUTE_KEY, dilationMuted ? "1" : "0");
+    renderUi(null);
+  });
+
+  // Add step
+  document.getElementById("btnAddRoutineStep").addEventListener("click", () => {
+    const lastStep = dilatorRoutine[dilatorRoutine.length - 1];
+    const lastLibIdx = lastStep ? dilatorLibrary.findIndex(d => d.id === lastStep.sizeId) : -1;
+    const nextLib = dilatorLibrary[Math.min(lastLibIdx + 1, dilatorLibrary.length - 1)] || dilatorLibrary[0];
+    const defaultMin = dilatorRoutine.length === 0 ? 5 : 10;
+    dilatorRoutine.push({
+      uid: "step-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+      sizeId: nextLib.id,
+      minutes: defaultMin
+    });
+    saveRoutine();
+    renderUi(null);
+    showToast(`Added ${nextLib.name} (${defaultMin}m)`);
+  });
+
+  // Routine list events
+  document.getElementById("dilationRoutineList").addEventListener("click", (e) => {
+    const deltaBtn = e.target.closest("[data-step-delta]");
+    if (deltaBtn) {
+      const idx = Number(deltaBtn.dataset.routineRow);
+      const step = dilatorRoutine[idx];
+      if (!step) return;
+      step.minutes = Math.max(1, Math.min(90, (Number(step.minutes) || 5) + Number(deltaBtn.dataset.stepDelta)));
+      saveRoutine();
+      if (!dilationRunning && idx === dilationIdx) loadStage(dilationIdx, true);
+      else renderUi(null);
+      return;
+    }
+    const moveBtn = e.target.closest("[data-routine-move]");
+    if (moveBtn) {
+      const idx = Number(moveBtn.dataset.routineRow);
+      moveRoutineStep(idx, idx + Number(moveBtn.dataset.routineMove));
+      return;
+    }
+    const rmBtn = e.target.closest("[data-routine-remove]");
+    if (rmBtn && dilatorRoutine.length > 1) {
+      dilatorRoutine.splice(Number(rmBtn.dataset.routineRemove), 1);
+      saveRoutine();
+      loadStage(Math.min(dilationIdx, dilatorRoutine.length - 1), true);
+    }
+  });
+
+  document.getElementById("dilationRoutineList").addEventListener("change", (e) => {
+    const field = e.target.dataset.routineField;
+    if (!field) return;
+    const idx = Number(e.target.dataset.routineRow);
+    const step = dilatorRoutine[idx];
+    if (!step) return;
+    if (field === "minutes") step.minutes = Math.max(1, Math.min(90, Number(e.target.value) || 5));
+    else if (field === "sizeId") step.sizeId = e.target.value;
+    saveRoutine();
+    if (!dilationRunning && idx === dilationIdx) loadStage(dilationIdx, true);
+    else renderUi(null);
+  });
+
+  let routineDragIdx = null;
+  document.getElementById("dilationRoutineList").addEventListener("dragstart", (e) => {
+    const row = e.target.closest(".routine-row");
+    if (!row) return;
+    routineDragIdx = Number(row.dataset.routineIdx);
+    row.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+  });
+  document.getElementById("dilationRoutineList").addEventListener("dragend", (e) => {
+    const row = e.target.closest(".routine-row");
+    if (row) row.classList.remove("dragging");
+    document.querySelectorAll(".routine-row.drag-over").forEach(r => r.classList.remove("drag-over"));
+    routineDragIdx = null;
+  });
+  document.getElementById("dilationRoutineList").addEventListener("dragover", (e) => {
+    const row = e.target.closest(".routine-row");
+    if (!row || routineDragIdx === null) return;
+    e.preventDefault();
+    document.querySelectorAll(".routine-row.drag-over").forEach(r => { if (r !== row) r.classList.remove("drag-over"); });
+    row.classList.add("drag-over");
+  });
+  document.getElementById("dilationRoutineList").addEventListener("drop", (e) => {
+    const row = e.target.closest(".routine-row");
+    if (!row || routineDragIdx === null) return;
+    e.preventDefault();
+    row.classList.remove("drag-over");
+    moveRoutineStep(routineDragIdx, Number(row.dataset.routineIdx));
+    routineDragIdx = null;
+  });
+
+  // Library events
+  document.getElementById("btnAddDilatorLib").addEventListener("click", () => {
+    const palette = ["#ec4899", "#a855f7", "#38bdf8", "#34d399", "#fb923c", "#facc15"];
+    const n = dilatorLibrary.length + 1;
+    dilatorLibrary.push({
+      id: "lib-" + Date.now(),
+      name: `Size ${n}`,
+      color: palette[(n - 1) % palette.length]
+    });
+    saveLibrary();
+    renderUi(null);
+  });
+
+  document.getElementById("dilationLibraryList").addEventListener("change", (e) => {
+    const row = e.target.closest("[data-lib-idx]");
+    if (!row) return;
+    const idx = Number(row.dataset.libIdx);
+    const field = e.target.dataset.libField;
+    if (!field || !dilatorLibrary[idx]) return;
+    dilatorLibrary[idx][field] = e.target.value;
+    saveLibrary();
+    renderUi(null);
+  });
+
+  document.getElementById("dilationLibraryList").addEventListener("click", (e) => {
+    const moveBtn = e.target.closest("[data-lib-move]");
+    if (moveBtn) {
+      const idx = Number(moveBtn.dataset.libRow);
+      moveLibraryItem(idx, idx + Number(moveBtn.dataset.libMove));
+      return;
+    }
+    const rm = e.target.closest("[data-lib-remove]");
+    if (!rm || dilatorLibrary.length <= 1) return;
+    const idx = Number(rm.dataset.libRemove);
+    const removedId = dilatorLibrary[idx].id;
+    dilatorLibrary.splice(idx, 1);
+    dilatorRoutine.forEach(s => { if (s.sizeId === removedId) s.sizeId = dilatorLibrary[0].id; });
+    saveLibrary();
+    saveRoutine();
+    renderUi(null);
+  });
+
+  let libDragIdx = null;
+  document.getElementById("dilationLibraryList").addEventListener("dragstart", (e) => {
+    const row = e.target.closest(".lib-row");
+    if (!row) return;
+    libDragIdx = Number(row.dataset.libIdx);
+    row.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+  });
+  document.getElementById("dilationLibraryList").addEventListener("dragend", (e) => {
+    const row = e.target.closest(".lib-row");
+    if (row) row.classList.remove("dragging");
+    document.querySelectorAll(".lib-row.drag-over").forEach(r => r.classList.remove("drag-over"));
+    libDragIdx = null;
+  });
+  document.getElementById("dilationLibraryList").addEventListener("dragover", (e) => {
+    const row = e.target.closest(".lib-row");
+    if (!row || libDragIdx === null) return;
+    e.preventDefault();
+    document.querySelectorAll(".lib-row.drag-over").forEach(r => { if (r !== row) r.classList.remove("drag-over"); });
+    row.classList.add("drag-over");
+  });
+  document.getElementById("dilationLibraryList").addEventListener("drop", (e) => {
+    const row = e.target.closest(".lib-row");
+    if (!row || libDragIdx === null) return;
+    e.preventDefault();
+    row.classList.remove("drag-over");
+    moveLibraryItem(libDragIdx, Number(row.dataset.libIdx));
+    libDragIdx = null;
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName || "").toUpperCase();
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(tag) || e.target?.isContentEditable;
+    if (typing) return;
+    if (e.code === "Space" || e.key === " ") {
+      e.preventDefault();
+      toggleTimer();
+    } else if (e.key === "n" || e.key === "N") {
+      e.preventDefault();
+      document.getElementById("btnDilationNext").click();
+    } else if (e.key === "r" || e.key === "R") {
+      e.preventDefault();
+      loadStage(dilationIdx);
+    }
+  });
+
+  loadStage(0);
+})();
+</script>
+</body>
+</html>
