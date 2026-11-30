@@ -1,8 +1,10 @@
-const CACHE_NAME = "dilation-timer-v5";
+const CACHE_NAME = "dilation-timer-v6";
 const ASSETS = [
   "./",
   "./index.html",
   "./support_messages.json",
+  "./transition_phrases.json",
+  "./finish_phrases.json",
   "./manifest.webmanifest",
   "./favicon.ico",
   "./favicon.png",

@@ -1,6 +1,6 @@
 # Dilation timer
 
-Single-file static timer for multi-size dilation sessions.
+Small static timer for multi-size dilation sessions.
 
 Live page: https://suzumi-nagata.github.io/dilation-timer/
 
@@ -12,5 +12,8 @@ Live page: https://suzumi-nagata.github.io/dilation-timer/
 - Tap the clock or press `Space` to start/pause (`N` for next size, `R` to reset size)
 - Optional audio chime and Screen Wake Lock while running
 - Optional motivational and breathing reminders at random intervals (editable in `support_messages.json`)
+- Transition phrases between sizes (`transition_phrases.json`) and completion phrases (`finish_phrases.json`)
+- Optional browser notifications when a size or session completes
+- Phrase files are cached by the service worker for offline use
 - Dark and light themes (shared with the main blog and garden)
 - Settings saved locally in browser `localStorage` (no backend, no tracking)

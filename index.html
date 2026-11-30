@@ -271,6 +271,12 @@
     color: var(--text-muted);
   }
 
+  #dilationStatusText.coach-line {
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--text);
+  }
+
   .badge {
     display: inline-flex;
     align-items: center;
@@ -521,8 +527,9 @@
 
   @media (max-width: 720px) {
     header { padding: 10px 14px; }
-    .header-actions { gap: 6px; }
-    .header-actions .btn { padding: 5px 9px; font-size: 12px; }
+    .header-actions { gap: 4px; }
+    .header-actions .btn { padding: 5px 7px; font-size: 12px; }
+    .header-actions #btnTheme { padding: 5px 9px; }
     main { padding: 14px 12px 48px; }
     .dilation-hero { padding: 22px 14px; gap: 14px; }
     .dilation-controls {
@@ -636,6 +643,7 @@
   const ROUTINE_KEY = "dilation-timer-routine-v1";
   const MUTE_KEY = "dilation-timer-muted";
   const COACH_KEY = "dilation-timer-coach";
+  const ALERTS_KEY = "dilation-timer-alerts";
   const SESSION_KEY = "dilation-timer-session-v1";
 
   const DEFAULT_LIBRARY = [
@@ -682,6 +690,27 @@
   ];
   const COACH_MIN_DELAY_MS = 60000;
   const COACH_MAX_DELAY_MS = 100000;
+
+  const TRANSITION_PHRASES = [
+    "Nice work on {done}! Breathe, reset, and say hello to {next} when you're ready.",
+    "{done} is done. Shake it out — {next} is waiting.",
+    "Upgrade unlocked: {next}. Take a breath, then press start.",
+    "That's {done} handled. Little victory wiggle, then on to {next}.",
+    "{done} complete. One step closer — next up is {next}.",
+    "Breathe. Reset. {next} can wait until you're ready.",
+    "Achievement unlocked: {done} survived. {next} awaits.",
+    "Nice. {done} down. Stretch, sip some water, then {next}.",
+    "Level up! You've reached {next}. No rush — start when you're ready.",
+    "Bye for now, {done}. Hello, {next}."
+  ];
+  const FINISH_PHRASES = [
+    "Session complete! You did it — go be proud of yourself.",
+    "All done. Nice work. Time to relax.",
+    "That's a wrap. You showed up and finished — huge win.",
+    "Final size done! Treat yourself to something nice.",
+    "Session finished. Your future self says thank you.",
+    "Done! Give yourself a round of applause, or at least a satisfied sigh."
+  ];
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -754,9 +783,13 @@
   let dilationCoachOn = localStorage.getItem(COACH_KEY) !== "0";
   let coachMessages = DEFAULT_COACH_MESSAGES;
   let coachNextAt = 0;
-  let coachHasShown = false;
   let coachQueue = [];
   let lastCoachMessage = "";
+  let transitionMessages = TRANSITION_PHRASES;
+  let finishMessages = FINISH_PHRASES;
+  let lastTransition = "";
+  let lastFinish = "";
+  let dilationAlertsOn = getStoredAlerts() && alertsSupported() && Notification.permission === "granted";
   let dilationIdx = 0;
   let dilationCompleted = new Set();
   let dilationRunning = false;
@@ -877,24 +910,84 @@
     return lastCoachMessage;
   }
 
-  function showCoachLine(text) {
-    const msg = text || nextCoachMessage();
-    showToast("💬 " + msg);
-    const status = document.getElementById("dilationStatusText");
-    if (status && dilationRunning) status.textContent = "💬 " + msg;
+  function pickPhrase(list, last) {
+    const choices = list.length > 1 ? list.filter(p => p !== last) : list;
+    return choices[Math.floor(Math.random() * choices.length)];
   }
 
-  // Load the editable phrase list; fall back to the built-in lines if unavailable.
-  fetch("./support_messages.json", { cache: "no-cache" })
-    .then(res => res.ok ? res.json() : null)
-    .then(list => {
-      if (!Array.isArray(list)) return;
-      const cleaned = list.filter(m => typeof m === "string" && m.trim()).map(m => m.trim());
-      if (!cleaned.length) return;
-      coachMessages = cleaned;
-      coachQueue = [];
-    })
-    .catch(() => {});
+  function transitionPhrase(done, next) {
+    const line = pickPhrase(transitionMessages, lastTransition);
+    lastTransition = line;
+    return line.replace(/\{done\}/g, done).replace(/\{next\}/g, next);
+  }
+
+  function finishPhrase() {
+    const line = pickPhrase(finishMessages, lastFinish);
+    lastFinish = line;
+    return line;
+  }
+
+  function showCoachLine(text) {
+    if (!dilationCoachOn) return;
+    const msg = text || nextCoachMessage();
+    const status = document.getElementById("dilationStatusText");
+    if (!status) return;
+    status.textContent = "💬 " + msg;
+    status.classList.add("coach-line");
+  }
+
+  function alertsSupported() {
+    return typeof Notification !== "undefined";
+  }
+
+  function getStoredAlerts() {
+    try { return localStorage.getItem(ALERTS_KEY) === "1"; } catch (_) { return false; }
+  }
+
+  function alertsActive() {
+    return dilationAlertsOn && alertsSupported() && Notification.permission === "granted";
+  }
+
+  async function notifyCompletion(title, body) {
+    if (!alertsActive()) return;
+    const options = {
+      body,
+      icon: new URL("./favicon.png", location.href).href,
+      tag: "dilation-timer"
+    };
+    try {
+      if ("serviceWorker" in navigator) {
+        const registration = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise(resolve => setTimeout(() => resolve(null), 2000))
+        ]);
+        if (registration && registration.showNotification) {
+          await registration.showNotification(title, options);
+          return;
+        }
+      }
+    } catch (_) {}
+    try { new Notification(title, options); } catch (_) {}
+  }
+
+  // Editable phrase lists; the built-in lines are the fallback.
+  function loadPhrases(url, apply) {
+    fetch(url, { cache: "no-cache" })
+      .then(res => res.ok ? res.json() : null)
+      .then(list => {
+        if (!Array.isArray(list)) return;
+        const cleaned = list.filter(m => typeof m === "string" && m.trim()).map(m => m.trim());
+        if (cleaned.length) apply(cleaned);
+      })
+      .catch(() => {});
+  }
+
+  loadPhrases("./support_messages.json", list => {
+    coachMessages = list;
+    coachQueue = [];
+  });
+  loadPhrases("./transition_phrases.json", list => { transitionMessages = list; });
+  loadPhrases("./finish_phrases.json", list => { finishMessages = list; });
 
   function formatMmSs(sec) {
     const s = Math.max(0, Math.ceil(sec));
@@ -912,7 +1005,6 @@
     dilationEndMs = 0;
     clearInterval(dilationTimer);
     releaseWakeLock();
-    coachHasShown = false;
     coachNextAt = 0;
     dilationTotalStageSec = Math.max(1, Math.round((Number(cur.minutes) || 5) * 60));
     dilationRemainingSec = dilationTotalStageSec;
@@ -948,10 +1040,7 @@
     saveSessionState();
     renderUi("Running.");
     if (dilationCoachOn) {
-      if (!coachHasShown) {
-        showCoachLine();
-        coachHasShown = true;
-      }
+      showCoachLine();
       coachNextAt = Date.now() + coachDelay();
     }
   }
@@ -969,22 +1058,26 @@
     dilationEndMs = 0;
     clearInterval(dilationTimer);
     releaseWakeLock();
-    coachHasShown = false;
     coachNextAt = 0;
     if (dilationIdx + 1 < steps.length) {
       if (!silent) playChime(false);
       const nextIdx = dilationIdx + 1;
       const next = steps[nextIdx];
       loadStage(nextIdx, true);
-      renderUi(`${cur.name} done. Next: ${next.name} (${next.minutes}m). Press Space when ready.`);
-      if (!silent) showToast(`${cur.name} done. Next: ${next.name}`);
+      if (dilationCoachOn) {
+        showCoachLine(`${transitionPhrase(cur.name, next.name)} Press Space when you're ready.`);
+      } else {
+        renderUi(`${cur.name} done. Next: ${next.name} (${next.minutes}m). Press Space when ready.`);
+      }
+      notifyCompletion(`${cur.name} complete`, `Next: ${next.name} (${next.minutes}m). Press start when you're ready.`);
     } else {
       if (!silent) playChime(true);
       dilationRemainingSec = 0;
       dilationSessionDone = true;
       saveSessionState();
       renderUi("Session finished.");
-      if (!silent) showToast("Session finished");
+      if (dilationCoachOn) showCoachLine(finishPhrase());
+      notifyCompletion("Session complete", "Nice work — you can relax now.");
     }
   }
 
@@ -1091,10 +1184,13 @@
     document.getElementById("btnDilationToggle").textContent = dilationRunning
       ? "⏸ Pause"
       : (dilationSessionDone ? "▶ Start again" : "▶ Start");
+    document.getElementById("btnDilationAlerts").textContent = alertsActive() ? "📲 Alerts on" : "📲 Alerts off";
     document.getElementById("btnDilationMute").textContent = dilationMuted ? "🔇 Muted" : "🔔 Chime on";
     document.getElementById("btnDilationCoach").textContent = dilationCoachOn ? "💬 Messages on" : "🔕 Messages off";
     if (statusMsg !== null) {
-      document.getElementById("dilationStatusText").textContent = statusMsg;
+      const status = document.getElementById("dilationStatusText");
+      status.classList.remove("coach-line");
+      status.textContent = statusMsg;
     }
     renderClockOnly();
     renderRoutine();
@@ -1188,6 +1284,34 @@
     dilationCompleted.clear();
     loadStage(0);
   });
+  document.getElementById("btnDilationAlerts").addEventListener("click", async () => {
+    if (alertsActive()) {
+      dilationAlertsOn = false;
+      try { localStorage.setItem(ALERTS_KEY, "0"); } catch (_) {}
+      showToast("Completion alerts off");
+      renderUi(null);
+      return;
+    }
+    if (!alertsSupported()) {
+      showToast("Notifications aren't supported in this browser");
+      return;
+    }
+    let permission = Notification.permission;
+    if (permission === "default") {
+      try { permission = await Notification.requestPermission(); } catch (_) {}
+    }
+    if (permission !== "granted") {
+      dilationAlertsOn = false;
+      try { localStorage.setItem(ALERTS_KEY, "0"); } catch (_) {}
+      showToast("Notifications are blocked by the browser");
+      renderUi(null);
+      return;
+    }
+    dilationAlertsOn = true;
+    try { localStorage.setItem(ALERTS_KEY, "1"); } catch (_) {}
+    showToast("Completion alerts on");
+    renderUi(null);
+  });
   document.getElementById("btnDilationMute").addEventListener("click", () => {
     dilationMuted = !dilationMuted;
     localStorage.setItem(MUTE_KEY, dilationMuted ? "1" : "0");
@@ -1198,9 +1322,13 @@
     try { localStorage.setItem(COACH_KEY, dilationCoachOn ? "1" : "0"); } catch (_) {}
     if (!dilationCoachOn) {
       coachNextAt = 0;
+      if (dilationRunning) {
+        const status = document.getElementById("dilationStatusText");
+        status.classList.remove("coach-line");
+        status.textContent = "Running.";
+      }
     } else if (dilationRunning) {
       showCoachLine();
-      coachHasShown = true;
       coachNextAt = Date.now() + coachDelay();
     }
     renderUi(null);
