@@ -1,5 +1,5 @@
-const CACHE_NAME = "dilation-timer-v1";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = "dilation-timer-v2";
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./favicon.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
