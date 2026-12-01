@@ -869,7 +869,6 @@
   }
 
   .trend-empty { padding: 14px 4px; text-align: center; font-size: 12px; color: var(--text-muted); }
-  .trend-caption { margin-top: 5px; font-size: 10.5px; color: var(--text-dim); }
 
   #historyNotesView { max-width: 640px; margin: 0 auto; }
 
@@ -1492,7 +1491,6 @@
         </div>
         <div class="trend-chart" id="historyTrendChart"></div>
         <div class="trend-dates" id="historyTrendDates"></div>
-        <div class="trend-caption">Daily average (0 hard – 5 easy); dashed line = last 7 scored days. Pick a date range above.</div>
       </figure>
       </div>
 
@@ -3256,41 +3254,31 @@
     if (measuredWidth > 0) lastHistoryChartWidth = measuredWidth;
     const width = Math.max(240, Math.round(measuredWidth || lastHistoryChartWidth || 320));
     const height = 140;
-    const padX = 8;
+    const padLeft = 24;
+    const padRight = 8;
     const padY = 8;
-    const plotWidth = width - padX * 2;
+    const plotWidth = width - padLeft - padRight;
     const plotHeight = height - padY * 2;
     const startOrdinal = dateOrdinal(startKey);
     const endOrdinal = dateOrdinal(endKey);
     const span = Math.max(1, endOrdinal - startOrdinal);
     const xOf = key => {
-      if (startOrdinal === endOrdinal) return padX + plotWidth / 2;
-      return padX + ((dateOrdinal(key) - startOrdinal) / span) * plotWidth;
+      if (startOrdinal === endOrdinal) return padLeft + plotWidth / 2;
+      return padLeft + ((dateOrdinal(key) - startOrdinal) / span) * plotWidth;
     };
     const yOf = value => padY + (1 - value / 5) * plotHeight;
 
     let grid = "";
+    let yLabels = "";
     for (let score = 0; score <= 5; score++) {
       const y = yOf(score).toFixed(1);
-      grid += `<line x1="${padX}" y1="${y}" x2="${width - padX}" y2="${y}" stroke="var(--border)" stroke-width="1" opacity="${score === 0 || score === 5 ? "0.85" : "0.4"}" />`;
-    }
-
-    const rolling = [];
-    const windowValues = [];
-    let running = 0;
-    for (const point of points) {
-      windowValues.push(point.avg);
-      running += point.avg;
-      if (windowValues.length > 7) running -= windowValues.shift();
-      rolling.push({ key: point.key, avg: running / windowValues.length });
+      grid += `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="var(--border)" stroke-width="1" opacity="${score === 0 || score === 5 ? "0.85" : "0.4"}" />`;
+      yLabels += `<text x="${padLeft - 6}" y="${y}" text-anchor="end" dominant-baseline="middle" style="font-family:var(--mono);font-size:9.5px;fill:var(--text-dim)">${score}</text>`;
     }
 
     const linePoints = points
       .map(point => `${xOf(point.key).toFixed(1)},${yOf(point.avg).toFixed(1)}`)
       .join(" ");
-    const rollingPoints = rolling.length > 1
-      ? rolling.map(point => `${xOf(point.key).toFixed(1)},${yOf(point.avg).toFixed(1)}`).join(" ")
-      : "";
 
     const dotStep = Math.max(1, Math.ceil(points.length / 400));
     const dots = points
@@ -3304,7 +3292,7 @@
       }).join("");
 
     const aria = `Ease trend from ${formatFeedDate(startKey)} to ${formatFeedDate(endKey)}: ${points.length} scored days, average ${formatAvg(overall)} out of 5`;
-    historyTrendChartEl.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${esc(aria)}">${grid}${points.length > 1 ? `<polyline points="${linePoints}" fill="none" stroke="var(--text-dim)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" opacity="0.55" />` : ""}${rollingPoints ? `<polyline points="${rollingPoints}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round" opacity="0.9" />` : ""}${dots}</svg>`;
+    historyTrendChartEl.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${esc(aria)}">${grid}${yLabels}${points.length > 1 ? `<polyline points="${linePoints}" fill="none" stroke="var(--text-dim)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" opacity="0.55" />` : ""}${dots}</svg>`;
   }
 
   function renderHistoryNotesView() {
