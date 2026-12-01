@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Dilation Timer</title>
-<meta name="description" content="Multi-size dilation timer with custom dilator library, per-step durations, keyboard/tap controls, and local browser storage." />
+<meta name="description" content="Multi-size dilation timer with custom dilator library, per-step durations, session history, notes, progress calendar, and local browser storage." />
 <meta name="theme-color" content="#020617" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -49,6 +49,12 @@
     --green: #34d399;
     --red: #f87171;
     --pink: #dbabff;
+    --score-0: #f87171;
+    --score-1: #fb923c;
+    --score-2: #fbbf24;
+    --score-3: #a3e635;
+    --score-4: #34d399;
+    --score-5: #2dd4bf;
     --shadow: 0 10px 24px -3px rgba(0, 0, 0, 0.5);
     --radius: 12px;
     --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -72,6 +78,12 @@
     --green: #286983;
     --red: #b4637a;
     --pink: #b4637a;
+    --score-0: #b4637a;
+    --score-1: #c2410c;
+    --score-2: #a16207;
+    --score-3: #5c7c1a;
+    --score-4: #2f7d5c;
+    --score-5: #286983;
     --shadow: 0 10px 20px -4px rgba(52, 48, 79, 0.09);
   }
 
@@ -536,6 +548,10 @@
     position: fixed;
     bottom: 20px;
     right: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(380px, calc(100vw - 40px));
     background: var(--bg-solid);
     border: 1px solid var(--accent);
     color: var(--text);
@@ -543,6 +559,7 @@
     border-radius: 10px;
     box-shadow: var(--shadow);
     font-size: 13px;
+    line-height: 1.4;
     opacity: 0;
     transform: translateY(10px);
     pointer-events: none;
@@ -551,6 +568,566 @@
   }
 
   .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.has-action { pointer-events: auto; }
+  .toast.has-action { border-color: var(--pink); }
+
+  .toast-action {
+    flex-shrink: 0;
+    padding: 5px 9px;
+    border: 1px solid var(--accent);
+    border-radius: 7px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .toast-action:hover { filter: brightness(1.12); }
+
+  [hidden] { display: none !important; }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-hover);
+    outline-offset: 2px;
+  }
+
+  /* Session history */
+  .history-monthbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    margin: 2px 0 8px;
+  }
+
+  #btnLogSession { white-space: nowrap; flex-shrink: 0; }
+
+  .history-month-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .history-month-label {
+    min-width: 9.5em;
+    text-align: center;
+    font-weight: 700;
+    font-size: 13.5px;
+  }
+
+  .cal-table {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    border-collapse: separate;
+    border-spacing: 4px;
+    table-layout: fixed;
+  }
+
+  .cal-table th {
+    padding: 0 0 2px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .cal-table td { padding: 0; vertical-align: top; }
+  .cal-blank { height: 1px; }
+
+  .cal-day {
+    position: relative;
+    width: 100%;
+    height: clamp(46px, 5vw, 58px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 12px 3px 4px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--bg) 55%, transparent);
+    color: var(--text);
+    cursor: pointer;
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+
+  .cal-day:hover:not(:disabled) { border-color: var(--accent); }
+  .cal-day:disabled { opacity: 0.32; cursor: default; }
+
+  .cal-day .cal-daynum {
+    position: absolute;
+    top: 3px;
+    left: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-muted);
+  }
+
+  .cal-day .cal-ease {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1;
+    min-height: 13px;
+  }
+
+  .cal-day .cal-count {
+    position: absolute;
+    top: 2px;
+    right: 3px;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 8.5px;
+    font-weight: 800;
+    line-height: 14px;
+    text-align: center;
+  }
+
+  .cal-day .cal-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 5px;
+  }
+
+  .cal-day .cal-dots i {
+    display: block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+  }
+
+  .cal-day .cal-notes {
+    position: absolute;
+    right: 3px;
+    bottom: 1px;
+    font-size: 8px;
+    line-height: 1;
+    color: var(--text-dim);
+  }
+
+  .cal-day.score-0 { --ease-color: var(--score-0); }
+  .cal-day.score-1 { --ease-color: var(--score-1); }
+  .cal-day.score-2 { --ease-color: var(--score-2); }
+  .cal-day.score-3 { --ease-color: var(--score-3); }
+  .cal-day.score-4 { --ease-color: var(--score-4); }
+  .cal-day.score-5 { --ease-color: var(--score-5); }
+
+  .cal-day.has-sessions {
+    background: color-mix(in srgb, var(--ease-color) 17%, var(--bg-card));
+    border-color: color-mix(in srgb, var(--ease-color) 46%, var(--border));
+  }
+
+  .cal-day.has-sessions.unrated {
+    --ease-color: var(--text-dim);
+    background: color-mix(in srgb, var(--text-dim) 8%, var(--bg-card));
+    border-style: dashed;
+  }
+
+  .cal-day.is-today { box-shadow: inset 0 0 0 2px var(--accent); }
+
+  .history-legend {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 9px;
+    max-width: 640px;
+    margin: 8px auto 0;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .history-legend .legend-item { display: inline-flex; align-items: center; gap: 3px; }
+  .history-legend .legend-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 3px; }
+  .history-legend .legend-swatch.unrated { background: var(--bg-hover); border: 1px dashed var(--text-dim); }
+  .history-legend .legend-ends { font-size: 10.5px; color: var(--text-dim); }
+
+  .history-trend {
+    max-width: 640px;
+    margin: 14px auto 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .trend-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+
+  .trend-head h3 { margin: 0; font-size: 13px; font-family: var(--font-heading); }
+  .trend-stats { font-size: 11px; color: var(--text-muted); }
+  .trend-chart svg { display: block; width: 100%; height: auto; }
+  .trend-dates {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 10.5px;
+    color: var(--text-dim);
+    margin-top: 1px;
+  }
+
+  .trend-empty { padding: 14px 4px; text-align: center; font-size: 12px; color: var(--text-muted); }
+  .trend-caption { margin-top: 5px; font-size: 10.5px; color: var(--text-dim); }
+
+  .history-footer {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  dialog.app-dialog {
+    width: min(540px, calc(100vw - 28px));
+    max-width: 540px;
+    max-height: min(88vh, 760px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--bg-solid);
+    color: var(--text);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  dialog.app-dialog::backdrop {
+    background: rgba(2, 6, 23, 0.62);
+    backdrop-filter: blur(4px);
+  }
+
+  [data-theme="light"] dialog.app-dialog::backdrop {
+    background: rgba(52, 48, 79, 0.34);
+  }
+
+  .dialog-inner { display: flex; flex-direction: column; max-height: inherit; }
+
+  .dialog-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-elev);
+    flex-shrink: 0;
+  }
+
+  .dialog-head h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dialog-body { padding: 14px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+
+  .dialog-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-elev);
+    flex-shrink: 0;
+  }
+
+  .dialog-foot .spacer,
+  .history-footer .spacer { margin-left: auto; }
+
+  .btn-danger {
+    color: var(--red);
+    border-color: color-mix(in srgb, var(--red) 45%, var(--border));
+  }
+
+  .btn-danger:hover {
+    background: color-mix(in srgb, var(--red) 12%, transparent);
+    border-color: var(--red);
+  }
+
+  .day-summary { margin-bottom: 10px; font-size: 12px; color: var(--text-muted); }
+
+  .day-session-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .session-card {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 11px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--bg-card);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.12s, background-color 0.12s;
+  }
+
+  .session-card:hover { border-color: var(--accent); background: var(--bg-hover); }
+
+  .session-score {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border: 1px solid color-mix(in srgb, var(--ease-color, var(--border)) 55%, var(--border));
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ease-color, var(--text-dim)) 20%, var(--bg-card));
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  .session-main { flex: 1; min-width: 0; }
+  .session-title { display: block; font-size: 12.5px; font-weight: 700; }
+
+  .session-sizes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 3px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .session-size { display: inline-flex; align-items: center; gap: 4px; }
+  .session-sizes .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+
+  .session-notes {
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .session-edit-hint { align-self: center; flex-shrink: 0; font-size: 11px; color: var(--text-dim); }
+
+  .field-label {
+    display: block;
+    margin: 14px 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .field-label:first-child { margin-top: 0; }
+
+  .history-date-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 11px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-card);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    color-scheme: dark;
+    outline: none;
+  }
+
+  .history-date-input:focus { border-color: var(--accent); }
+
+  [data-theme="light"] .history-date-input { color-scheme: light; }
+
+  .score-options { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .score-option { position: relative; }
+  .score-option input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+
+  .score-option span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 6px 2px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--bg-card);
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+
+  .score-option input:checked + span {
+    border-color: var(--ease-color, var(--accent));
+    background: color-mix(in srgb, var(--ease-color, var(--accent)) 20%, var(--bg-card));
+  }
+
+  .score-option input:focus-visible + span {
+    outline: 2px solid var(--accent-hover);
+    outline-offset: 2px;
+  }
+
+  .score-option[data-score="0"] { --ease-color: var(--score-0); }
+  .score-option[data-score="1"] { --ease-color: var(--score-1); }
+  .score-option[data-score="2"] { --ease-color: var(--score-2); }
+  .score-option[data-score="3"] { --ease-color: var(--score-3); }
+  .score-option[data-score="4"] { --ease-color: var(--score-4); }
+  .score-option[data-score="5"] { --ease-color: var(--score-5); }
+
+  .score-none { grid-column: 1 / -1; }
+
+  .score-none span {
+    min-height: 34px;
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .score-none input:checked + span { color: var(--text); }
+  .score-caption { min-height: 18px; margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+  .score-scale-hint { margin-top: 1px; font-size: 10.5px; color: var(--text-dim); }
+
+  .size-options { display: flex; flex-wrap: wrap; gap: 6px; }
+  .size-chip { position: relative; }
+  .size-chip input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+
+  .size-chip span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg-card);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+
+  .size-chip input:checked + span {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--bg-card));
+  }
+
+  .size-chip input:focus-visible + span {
+    outline: 2px solid var(--accent-hover);
+    outline-offset: 2px;
+  }
+
+  .size-chip .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .size-chip.orphan span { border-style: dashed; }
+
+  .history-textarea {
+    width: 100%;
+    min-height: 84px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-card);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+  }
+
+  .history-textarea:focus { border-color: var(--accent); }
+
+  .notes-meta {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 3px;
+    font-size: 10.5px;
+    color: var(--text-dim);
+  }
+
+  .import-summary { font-size: 12.5px; line-height: 1.65; color: var(--text-muted); }
+  .import-summary strong { color: var(--text); }
+
+  .import-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 14px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted);
+  }
+
+  .import-check input { flex-shrink: 0; margin: 3px 0 0; }
+  .import-note { margin-top: 10px; font-size: 11px; line-height: 1.5; color: var(--text-dim); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  @media (max-width: 480px) {
+    dialog.app-dialog {
+      inset: 0;
+      width: 100vw;
+      max-width: none;
+      height: 100vh;
+      height: 100dvh;
+      max-height: none;
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .dialog-inner { height: 100%; max-height: 100%; }
+    .dialog-head { padding: 10px 12px; }
+    .dialog-body { padding: 12px; }
+    .dialog-foot { padding: 10px 12px; }
+    .dialog-foot .btn { flex: 1 1 auto; justify-content: center; }
+    .score-options { gap: 4px; }
+    .score-option span { min-height: 44px; }
+  }
 
   @media (max-width: 720px) {
     header { padding: 10px 14px; }
@@ -571,7 +1148,13 @@
     }
     .kbd-hint { display: none; }
     .routine-row { flex-wrap: wrap; gap: 8px; }
+    .lib-row { flex-wrap: wrap; gap: 8px; }
     .routine-select { min-width: 150px; }
+    #historyPanel { padding: 12px; }
+    .cal-table { border-spacing: 3px; }
+    .cal-day { min-height: 42px; border-radius: 8px; padding-top: 11px; }
+    .cal-day .cal-ease { font-size: 11.5px; }
+    .history-footer .btn { flex: 1 1 auto; justify-content: center; }
   }
 </style>
 </head>
@@ -640,6 +1223,51 @@
       <div id="dilationRoutineList" style="display:flex;flex-direction:column;gap:8px;"></div>
     </div>
 
+    <div class="panel" id="historyPanel">
+      <div class="section-head" style="align-items:flex-start;">
+        <div>
+          <h2>Session history</h2>
+          <div class="section-sub">Higher is easier. Tap a day, or use + Log session to pick a date.</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="btnLogSession">+ Log session</button>
+      </div>
+
+      <div class="history-monthbar">
+        <div class="history-month-nav">
+          <button type="button" class="icon-btn" id="historyPrevMonth" aria-label="Previous month">‹</button>
+          <span class="history-month-label" id="historyMonthLabel" aria-live="polite"></span>
+          <button type="button" class="icon-btn" id="historyNextMonth" aria-label="Next month">›</button>
+          <button type="button" class="btn btn-sm" id="historyToday">Today</button>
+        </div>
+        <div class="section-sub" id="historyMonthSummary"></div>
+      </div>
+
+      <table class="cal-table" id="historyCalendar">
+        <caption class="sr-only">Session history calendar. Use arrow keys to move between days.</caption>
+        <thead><tr id="historyWeekdays"></tr></thead>
+        <tbody id="historyCalendarBody"></tbody>
+      </table>
+
+      <div class="history-legend" id="historyLegend"></div>
+
+      <figure class="history-trend" id="historyTrend">
+        <figcaption class="sr-only">Ease score trend over the last 90 days</figcaption>
+        <div class="trend-head">
+          <h3>Ease over time</h3>
+          <span class="trend-stats" id="historyTrendStats"></span>
+        </div>
+        <div class="trend-chart" id="historyTrendChart"></div>
+        <div class="trend-dates" id="historyTrendDates"></div>
+        <div class="trend-caption">Daily average (0 hard – 5 easy); dashed line = last 7 scored days. Showing the last 90 days.</div>
+      </figure>
+
+      <div class="history-footer">
+        <button type="button" class="btn btn-sm" id="btnDilationExport" title="Download library, routine, and session history as JSON">⬇ Export backup</button>
+        <button type="button" class="btn btn-sm" id="btnDilationImport" title="Load a backup JSON and merge or replace history">⬆ Import backup</button>
+        <input type="file" id="dilationImportInput" accept="application/json,.json" style="display:none;" />
+      </div>
+    </div>
+
     <details class="panel" id="dilationLibraryDetails" open>
       <summary style="cursor:pointer;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:space-between;list-style:none;">
         <span>Dilator library</span>
@@ -650,18 +1278,86 @@
         <div id="dilationLibraryList" style="display:flex;flex-direction:column;gap:8px;"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button type="button" class="btn btn-sm btn-primary" id="btnAddDilatorLib">+ Add size</button>
-          <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" id="btnDilationExport" title="Download library and routine as JSON">⬇ Export JSON</button>
-            <button type="button" class="btn btn-sm" id="btnDilationImport" title="Load library and routine from JSON">⬆ Import JSON</button>
-            <input type="file" id="dilationImportInput" accept="application/json,.json" style="display:none;" />
-          </div>
         </div>
       </div>
     </details>
   </div>
 </main>
 
-<div id="toast" class="toast"></div>
+<dialog id="historyDialog" class="app-dialog" aria-labelledby="historyDialogTitle">
+  <div class="dialog-inner">
+    <div class="dialog-head">
+      <button type="button" class="icon-btn" id="historyBack" aria-label="Back to day" hidden>‹</button>
+      <h2 id="historyDialogTitle" tabindex="-1">Session</h2>
+      <button type="button" class="icon-btn" id="historyClose" aria-label="Close">✕</button>
+    </div>
+
+    <div class="dialog-body">
+      <section id="historyDayView" hidden>
+        <div class="day-summary" id="historyDaySummary"></div>
+        <ul class="day-session-list" id="historyDayList"></ul>
+        <button type="button" class="btn btn-sm btn-primary" id="btnHistoryAddAnother" style="margin-top:12px;">+ Add another session</button>
+      </section>
+
+      <section id="historyEditorView" hidden>
+        <form id="historySessionForm" novalidate>
+          <label class="field-label" for="historyDate">Date</label>
+          <input type="date" id="historyDate" class="history-date-input" />
+          <div class="field-label">How easy was it?</div>
+          <fieldset id="historyScoreFieldset" style="border:0;padding:0;margin:0;">
+            <legend class="sr-only">Ease score, 0 very hard to 5 very easy, or no score</legend>
+            <div class="score-options" id="historyScoreOptions"></div>
+          </fieldset>
+          <div class="score-caption" id="historyScoreCaption" aria-live="polite">No score</div>
+          <div class="score-scale-hint">0 = very hard · 5 = very easy</div>
+
+          <div class="field-label">Dilators used</div>
+          <fieldset id="historySizesFieldset" style="border:0;padding:0;margin:0;">
+            <legend class="sr-only">Dilators used</legend>
+            <div class="size-options" id="historySizeOptions"></div>
+          </fieldset>
+
+          <label class="field-label" for="historyNotes">Notes</label>
+          <textarea id="historyNotes" class="history-textarea" maxlength="4000" rows="4" placeholder="Optional: how it felt, anything to remember..."></textarea>
+          <div class="notes-meta"><span id="historyNotesCount">0 / 4000</span></div>
+        </form>
+      </section>
+    </div>
+
+    <div class="dialog-foot" id="historyDialogFoot" hidden>
+      <button type="button" class="btn btn-sm btn-danger" id="historyDelete" hidden>Delete</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-sm" id="historySaveAdd">Save &amp; add another</button>
+      <button type="button" class="btn btn-sm" id="historyCancel">Cancel</button>
+      <button type="button" class="btn btn-sm btn-primary" id="historySave">Save</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="importDialog" class="app-dialog" aria-labelledby="importDialogTitle">
+  <div class="dialog-inner">
+    <div class="dialog-head">
+      <h2 id="importDialogTitle">Import backup</h2>
+      <button type="button" class="icon-btn" id="importClose" aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="import-summary" id="importSummary"></div>
+      <label class="import-check" id="importConfigRow">
+        <input type="checkbox" id="importIncludeConfig" checked />
+        <span>Also import library and routine (replaces the current setup and resets the timer).</span>
+      </label>
+      <div class="import-note">Merging keeps your sessions and adds the backup's. For the same session, the most recently edited version wins. Replacing discards your current history.</div>
+    </div>
+    <div class="dialog-foot">
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-sm" id="btnImportCancel">Cancel</button>
+      <button type="button" class="btn btn-sm btn-danger" id="btnImportReplace">Replace history</button>
+      <button type="button" class="btn btn-sm btn-primary" id="btnImportMerge">Merge</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script>
 (() => {
@@ -672,6 +1368,13 @@
   const COACH_KEY = "dilation-timer-coach";
   const ALERTS_KEY = "dilation-timer-alerts";
   const SESSION_KEY = "dilation-timer-session-v1";
+  const HISTORY_KEY = "dilation-timer-history-v1";
+  const HISTORY_MAX_SESSIONS = 10000;
+  const HISTORY_MAX_NOTES = 4000;
+  const HISTORY_MAX_SIZES = 32;
+  const HISTORY_MAX_FILE_BYTES = 5 * 1024 * 1024;
+  const SCORE_LABELS = ["Very hard", "Hard", "Challenging", "Moderate", "Easy", "Very easy"];
+  const SIZE_PALETTE = ["#a855f7", "#38bdf8", "#34d399", "#fb923c", "#ec4899", "#facc15"];
 
   const DEFAULT_LIBRARY = [
     { id: "s1", name: "Size 1", color: "#a855f7" },
@@ -748,13 +1451,73 @@
   }
 
   let toastTimer = null;
-  function showToast(msg) {
-    const el = document.getElementById("toast");
-    el.textContent = msg;
-    el.classList.add("show");
+  let toastRemainingMs = 0;
+  let toastDeadlineMs = 0;
+
+  function hideToast() {
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    toastTimer = null;
+    toastRemainingMs = 0;
+    const el = document.getElementById("toast");
+    el.classList.remove("show", "has-action");
+    el.replaceChildren();
   }
+
+  function scheduleToastHide(ms) {
+    clearTimeout(toastTimer);
+    toastRemainingMs = ms;
+    toastDeadlineMs = Date.now() + ms;
+    toastTimer = setTimeout(hideToast, ms);
+  }
+
+  function showToast(msg, options) {
+    const opts = options || {};
+    const el = document.getElementById("toast");
+    clearTimeout(toastTimer);
+    toastTimer = null;
+    el.replaceChildren();
+    const text = document.createElement("span");
+    text.textContent = msg;
+    el.appendChild(text);
+    const hasAction = typeof opts.onAction === "function" &&
+      typeof opts.actionLabel === "string" && opts.actionLabel;
+    if (hasAction) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "toast-action";
+      btn.textContent = opts.actionLabel;
+      btn.addEventListener("click", () => {
+        hideToast();
+        try { opts.onAction(); } catch (_) {}
+      }, { once: true });
+      el.appendChild(btn);
+      el.classList.add("has-action");
+    } else {
+      el.classList.remove("has-action");
+    }
+    el.classList.add("show");
+    scheduleToastHide(hasAction ? (Number(opts.duration) || 12000) : 2600);
+  }
+
+  (() => {
+    const el = document.getElementById("toast");
+    const pause = () => {
+      if (!toastTimer) return;
+      clearTimeout(toastTimer);
+      toastTimer = null;
+      toastRemainingMs = Math.max(0, toastDeadlineMs - Date.now());
+    };
+    const resume = () => {
+      if (toastTimer || !toastRemainingMs || !el.classList.contains("show")) return;
+      scheduleToastHide(toastRemainingMs);
+    };
+    el.addEventListener("mouseenter", pause);
+    el.addEventListener("mouseleave", resume);
+    el.addEventListener("focusin", pause);
+    el.addEventListener("focusout", (e) => {
+      if (!el.contains(e.relatedTarget)) resume();
+    });
+  })();
 
   // Theme (shared with the main blog and garden via localStorage "theme")
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
@@ -781,8 +1544,17 @@
   });
   // Follow changes made in the blog or another timer tab.
   window.addEventListener("storage", (e) => {
-    if (e.key !== null && e.key !== THEME_KEY) return;
-    applyTheme(getSavedTheme() || systemTheme());
+    if (e.key === null || e.key === THEME_KEY) {
+      applyTheme(getSavedTheme() || systemTheme());
+    }
+    if (e.key === null || e.key === HISTORY_KEY) {
+      historySessions = loadHistory().sessions;
+      renderHistory();
+      const dlg = document.getElementById("historyDialog");
+      if (dlg && dlg.open && dialogState && dialogState.view === "day") {
+        renderHistoryDay(dialogState.date);
+      }
+    }
   });
   // Match the blog: follow the OS only while no explicit choice is saved.
   function onSystemThemeChange() {
@@ -815,6 +1587,10 @@
     try { return localStorage.getItem(key); } catch (_) { return null; }
   }
 
+  function safeStorageSet(key, value) {
+    try { localStorage.setItem(key, value); return true; } catch (_) { return false; }
+  }
+
   let dilationMuted = safeStorageGet(MUTE_KEY) === "1";
   let dilationCoachOn = safeStorageGet(COACH_KEY) !== "0";
   let coachMessages = DEFAULT_COACH_MESSAGES;
@@ -834,6 +1610,7 @@
   let dilationEndMs = 0;
   let dilationTimer = null;
   let dilationSessionDone = false;
+  let currentRunId = null;
   let wakeLockSentinel = null;
   let clockEditing = false;
 
@@ -887,7 +1664,8 @@
         endMs: dilationEndMs,
         running: dilationRunning,
         sessionDone: dilationSessionDone,
-        completed: [...dilationCompleted]
+        completed: [...dilationCompleted],
+        runId: currentRunId || null
       }));
     } catch (_) {}
   }
@@ -1065,6 +1843,9 @@
     if (dilationSessionDone) {
       dilationCompleted.clear();
       loadStage(0, true);
+      currentRunId = newId();
+    } else if (!currentRunId) {
+      currentRunId = newId();
     }
     if (dilationRemainingSec <= 0) {
       loadStage(dilationIdx, true);
@@ -1173,7 +1954,8 @@
     minInput.select();
   }
 
-  function completeCurrentStage(silent = false) {
+  function completeCurrentStage(silent = false, completedAtMs = Date.now()) {
+    if (dilationSessionDone) return;
     const steps = resolvedRoutine();
     const cur = steps[dilationIdx];
     dilationCompleted.add(cur.uid);
@@ -1197,7 +1979,9 @@
       if (!silent) playChime(true);
       dilationRemainingSec = 0;
       dilationSessionDone = true;
+      if (!currentRunId) currentRunId = newId();
       saveSessionState();
+      try { autoLogCompletedSession(completedAtMs); } catch (_) {}
       renderUi("Session finished.");
       if (dilationCoachOn) showCoachLine(finishPhrase());
       notifyCompletion("Session complete", "Nice work. You can relax now.");
@@ -1212,6 +1996,7 @@
         loadStage(0);
         return;
       }
+      currentRunId = (typeof saved.runId === "string" && saved.runId) ? saved.runId : null;
       const validUids = new Set(steps.map(s => s.uid));
       dilationCompleted = new Set((Array.isArray(saved.completed) ? saved.completed : []).filter(u => validUids.has(u)));
       dilationIdx = Math.max(0, Math.min(Number(saved.idx) || 0, steps.length - 1));
@@ -1226,6 +2011,8 @@
           dilationEndMs = Number(saved.endMs);
           dilationRunning = true;
           dilationSessionDone = false;
+          if (!currentRunId) currentRunId = newId();
+          saveSessionState();
           clearInterval(dilationTimer);
           dilationTimer = setInterval(tick, 200);
           acquireWakeLock();
@@ -1235,7 +2022,7 @@
             coachNextAt = Date.now() + coachDelay();
           }
         } else {
-          completeCurrentStage(true);
+          completeCurrentStage(true, Number(saved.endMs) || Date.now());
         }
         return;
       }
@@ -1412,6 +2199,7 @@
   document.getElementById("btnDilationResetStage").addEventListener("click", () => loadStage(dilationIdx));
   document.getElementById("btnDilationResetAll").addEventListener("click", () => {
     dilationCompleted.clear();
+    currentRunId = null;
     loadStage(0);
   });
   document.getElementById("btnDilationAlerts").addEventListener("click", async () => {
@@ -1620,25 +2408,1240 @@
     libDragIdx = null;
   });
 
-  // Export / Import JSON config
+  // Session history
+  const historyMonthLabelEl = document.getElementById("historyMonthLabel");
+  const historyMonthSummaryEl = document.getElementById("historyMonthSummary");
+  const historyWeekdaysEl = document.getElementById("historyWeekdays");
+  const historyCalendarBodyEl = document.getElementById("historyCalendarBody");
+  const historyLegendEl = document.getElementById("historyLegend");
+  const historyTrendStatsEl = document.getElementById("historyTrendStats");
+  const historyTrendChartEl = document.getElementById("historyTrendChart");
+  const historyTrendDatesEl = document.getElementById("historyTrendDates");
+  const historyDialogEl = document.getElementById("historyDialog");
+  const historyDialogTitleEl = document.getElementById("historyDialogTitle");
+  const historyBackBtn = document.getElementById("historyBack");
+  const historyCloseBtn = document.getElementById("historyClose");
+  const historyDayViewEl = document.getElementById("historyDayView");
+  const historyDaySummaryEl = document.getElementById("historyDaySummary");
+  const historyDayListEl = document.getElementById("historyDayList");
+  const historyAddAnotherBtn = document.getElementById("btnHistoryAddAnother");
+  const historyEditorViewEl = document.getElementById("historyEditorView");
+  const historyFormEl = document.getElementById("historySessionForm");
+  const historyDateEl = document.getElementById("historyDate");
+  const historyScoreOptionsEl = document.getElementById("historyScoreOptions");
+  const historyScoreCaptionEl = document.getElementById("historyScoreCaption");
+  const historySizeOptionsEl = document.getElementById("historySizeOptions");
+  const historyNotesEl = document.getElementById("historyNotes");
+  const historyNotesCountEl = document.getElementById("historyNotesCount");
+  const historyDialogFootEl = document.getElementById("historyDialogFoot");
+  const historyDeleteBtn = document.getElementById("historyDelete");
+  const historySaveAddBtn = document.getElementById("historySaveAdd");
+  const historyCancelBtn = document.getElementById("historyCancel");
+  const historySaveBtn = document.getElementById("historySave");
+  const importDialogEl = document.getElementById("importDialog");
+  const importSummaryEl = document.getElementById("importSummary");
+  const importConfigRowEl = document.getElementById("importConfigRow");
+  const importIncludeConfigEl = document.getElementById("importIncludeConfig");
+  const importCloseBtn = document.getElementById("importClose");
+  const btnImportCancelEl = document.getElementById("btnImportCancel");
+  const btnImportReplaceEl = document.getElementById("btnImportReplace");
+  const btnImportMergeEl = document.getElementById("btnImportMerge");
+
+  let historyLoadFailed = false;
+  let historySessions = loadHistory().sessions;
+  let historyMonth = (() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  })();
+  let historyFocusKey = null;
+  let dialogState = null;
+  let editorChips = [];
+  let pendingImport = null;
+  let historyResizeRaf = 0;
+
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function dateKeyOf(date) {
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  }
+
+  function todayKey() {
+    return dateKeyOf(new Date());
+  }
+
+  function parseDateKey(key) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    // Local noon avoids UTC and DST edges.
+    const date = new Date(year, month - 1, day, 12);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+      return null;
+    }
+    return date;
+  }
+
+  function formatDateLong(key) {
+    const date = parseDateKey(key);
+    if (!date) return String(key || "");
+    try {
+      return new Intl.DateTimeFormat(undefined, {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric"
+      }).format(date);
+    } catch (_) {
+      return key;
+    }
+  }
+
+  function formatMonthYear(year, month) {
+    try {
+      return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" })
+        .format(new Date(year, month, 1, 12));
+    } catch (_) {
+      return `${year}-${pad2(month + 1)}`;
+    }
+  }
+
+  function formatShortDate(key) {
+    const date = parseDateKey(key);
+    if (!date) return key;
+    try {
+      return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date);
+    } catch (_) {
+      return String(key).slice(5);
+    }
+  }
+
+  function dateOrdinal(key) {
+    const date = parseDateKey(key);
+    if (!date) return NaN;
+    return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+  }
+
+  function timeValue(value) {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  function newId() {
+    try {
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+      }
+    } catch (_) {}
+    return "s-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+
+  function safeColor(value, fallback) {
+    return typeof value === "string" && /^#[0-9a-fA-F]{3,8}$/.test(value.trim())
+      ? value.trim()
+      : fallback;
+  }
+
+  function isScore(value) {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 5;
+  }
+
+  function scoreLabel(score) {
+    return score == null ? "No score" : `${score} - ${SCORE_LABELS[score]}`;
+  }
+
+  function formatAvg(value) {
+    return String(Math.round(value * 10) / 10);
+  }
+
+  function normalizeSizeSnapshot(raw, index) {
+    if (typeof raw === "string") {
+      const name = raw.trim().slice(0, 80);
+      return name ? { id: "", name, color: SIZE_PALETTE[index % SIZE_PALETTE.length] } : null;
+    }
+    if (!raw || typeof raw !== "object") return null;
+    const name = typeof raw.name === "string" ? raw.name.trim().slice(0, 80) : "";
+    if (!name) return null;
+    return {
+      id: typeof raw.id === "string" ? raw.id.trim().slice(0, 128) : "",
+      name,
+      color: safeColor(raw.color, SIZE_PALETTE[index % SIZE_PALETTE.length])
+    };
+  }
+
+  function normalizeHistorySession(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const date = typeof raw.date === "string" ? raw.date.trim() : "";
+    if (!parseDateKey(date)) return null;
+    const score = raw.score == null ? null : (isScore(raw.score) ? raw.score : null);
+    const notes = typeof raw.notes === "string"
+      ? raw.notes.replace(/\r\n/g, "\n").slice(0, HISTORY_MAX_NOTES)
+      : "";
+    const rawSizes = Array.isArray(raw.sizes) ? raw.sizes : [];
+    const sizes = [];
+    const seenSizes = new Set();
+    for (let i = 0; i < rawSizes.length && sizes.length < HISTORY_MAX_SIZES; i++) {
+      const size = normalizeSizeSnapshot(rawSizes[i], i);
+      if (!size) continue;
+      const key = size.id ? "id:" + size.id : "name:" + size.name.toLowerCase();
+      if (seenSizes.has(key)) continue;
+      seenSizes.add(key);
+      sizes.push(size);
+    }
+    let id = typeof raw.id === "string" ? raw.id.trim() : "";
+    if (!id || id.length > 128) id = newId();
+    const fallback = parseDateKey(date);
+    const fallbackMs = fallback ? fallback.getTime() : Date.now();
+    const createdMs = typeof raw.createdAt === "string" ? Date.parse(raw.createdAt) : NaN;
+    const created = Number.isFinite(createdMs) ? createdMs : fallbackMs;
+    const updatedMs = typeof raw.updatedAt === "string" ? Date.parse(raw.updatedAt) : NaN;
+    const updated = Number.isFinite(updatedMs) ? updatedMs : created;
+    return {
+      id,
+      date,
+      score,
+      notes,
+      sizes,
+      createdAt: new Date(created).toISOString(),
+      updatedAt: new Date(updated).toISOString()
+    };
+  }
+
+  function normalizeHistoryPayload(raw) {
+    const result = { sessions: [], dropped: 0 };
+    const source = raw && typeof raw === "object"
+      ? (Array.isArray(raw.sessions) ? raw.sessions : (Array.isArray(raw) ? raw : null))
+      : null;
+    if (!source) return result;
+    const byId = new Map();
+    const limit = Math.min(source.length, HISTORY_MAX_SESSIONS);
+    for (let i = 0; i < limit; i++) {
+      const session = normalizeHistorySession(source[i]);
+      if (!session) {
+        result.dropped++;
+        continue;
+      }
+      const existing = byId.get(session.id);
+      if (!existing) {
+        byId.set(session.id, session);
+      } else if (timeValue(session.updatedAt) > timeValue(existing.updatedAt)) {
+        byId.set(session.id, session);
+      }
+    }
+    result.sessions = [...byId.values()];
+    return result;
+  }
+
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      if (!raw) return { sessions: [], dropped: 0 };
+      return normalizeHistoryPayload(JSON.parse(raw));
+    } catch (_) {
+      historyLoadFailed = true;
+      return { sessions: [], dropped: 0 };
+    }
+  }
+
+  function saveHistory() {
+    return safeStorageSet(HISTORY_KEY, JSON.stringify({ version: 1, sessions: historySessions }));
+  }
+
+  function sessionsForDate(dateKey) {
+    return historySessions
+      .filter(session => session.date === dateKey)
+      .sort((a, b) => timeValue(a.createdAt) - timeValue(b.createdAt) || a.id.localeCompare(b.id));
+  }
+
+  function groupSessionsByDate() {
+    const map = new Map();
+    for (const session of historySessions) {
+      if (!map.has(session.date)) map.set(session.date, []);
+      map.get(session.date).push(session);
+    }
+    return map;
+  }
+
+  function dailyStats(dateKey, byDate) {
+    const list = byDate ? (byDate.get(dateKey) || []) : sessionsForDate(dateKey);
+    let sum = 0;
+    let rated = 0;
+    let hasNotes = false;
+    const colors = [];
+    const seenColors = new Set();
+    for (const session of list) {
+      if (session.score != null) {
+        sum += session.score;
+        rated++;
+      }
+      if (session.notes) hasNotes = true;
+      for (const size of session.sizes) {
+        const color = safeColor(size.color, "");
+        if (!color || seenColors.has(color)) continue;
+        seenColors.add(color);
+        colors.push(color);
+      }
+    }
+    return {
+      count: list.length,
+      rated,
+      avg: rated ? sum / rated : null,
+      bucket: rated ? Math.max(0, Math.min(5, Math.round(sum / rated))) : null,
+      hasNotes,
+      colors
+    };
+  }
+
+  let weekStartCache = null;
+  function weekStartDay() {
+    if (weekStartCache !== null) return weekStartCache;
+    let start = 1;
+    try {
+      const locale = new Intl.Locale(navigator.language || "en");
+      const info = typeof locale.getWeekInfo === "function" ? locale.getWeekInfo() : locale.weekInfo;
+      if (info && Number.isInteger(info.firstDay)) start = info.firstDay % 7;
+    } catch (_) {}
+    weekStartCache = start;
+    return start;
+  }
+
+  function setHistoryMonthFor(dateKey) {
+    const date = parseDateKey(dateKey);
+    if (!date) return;
+    historyMonth = { year: date.getFullYear(), month: date.getMonth() };
+  }
+
+  function renderHistory() {
+    renderHistoryCalendar();
+    renderHistoryLegend();
+    renderHistorySummary();
+    renderHistoryChart();
+  }
+
+  function renderHistoryCalendar() {
+    const year = historyMonth.year;
+    const month = historyMonth.month;
+    const byDate = groupSessionsByDate();
+    historyMonthLabelEl.textContent = formatMonthYear(year, month);
+
+    const weekStart = weekStartDay();
+    let weekdayFmt = null;
+    try {
+      weekdayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+    } catch (_) {}
+    const fallbackDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const weekdayCells = [];
+    for (let i = 0; i < 7; i++) {
+      const date = new Date(2024, 0, 7 + weekStart + i, 12); // Jan 7 2024 was a Sunday.
+      const text = weekdayFmt ? weekdayFmt.format(date) : fallbackDays[date.getDay()];
+      weekdayCells.push(`<th scope="col">${esc(text)}</th>`);
+    }
+    historyWeekdaysEl.innerHTML = weekdayCells.join("");
+
+    const first = new Date(year, month, 1, 12);
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const offset = (first.getDay() - weekStart + 7) % 7;
+    const monthStartKey = dateKeyOf(first);
+    const monthEndKey = dateKeyOf(new Date(year, month, daysInMonth, 12));
+    const today = todayKey();
+
+    if (!historyFocusKey || historyFocusKey < monthStartKey || historyFocusKey > monthEndKey) {
+      if (today >= monthStartKey && today <= monthEndKey) {
+        historyFocusKey = today;
+      } else {
+        let firstWithSessions = null;
+        for (let day = 1; day <= daysInMonth; day++) {
+          const key = `${year}-${pad2(month + 1)}-${pad2(day)}`;
+          if ((byDate.get(key) || []).length) {
+            firstWithSessions = key;
+            break;
+          }
+        }
+        historyFocusKey = firstWithSessions || monthStartKey;
+      }
+    }
+
+    const cells = [];
+    for (let i = 0; i < offset; i++) {
+      cells.push('<td class="cal-blank" aria-hidden="true"></td>');
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const key = `${year}-${pad2(month + 1)}-${pad2(day)}`;
+      const stats = dailyStats(key, byDate);
+      const isFuture = key > today;
+      const isToday = key === today;
+      const classes = ["cal-day"];
+      if (stats.count) {
+        classes.push("has-sessions");
+        classes.push(stats.bucket == null ? "unrated" : `score-${stats.bucket}`);
+      }
+      if (isToday) classes.push("is-today");
+      if (isFuture) classes.push("is-future");
+      let label = formatDateLong(key);
+      if (stats.count) {
+        label += `, ${stats.count} session${stats.count === 1 ? "" : "s"}`;
+        label += stats.avg == null ? ", no scores" : `, average ease ${formatAvg(stats.avg)} out of 5`;
+        if (stats.hasNotes) label += ", has notes";
+      } else {
+        label += isFuture ? ", no sessions" : ", no sessions. Add a session.";
+      }
+      if (isFuture) label += ", future date";
+      const ease = stats.avg == null ? (stats.count ? "–" : "") : formatAvg(stats.avg);
+      const countBadge = stats.count > 1
+        ? `<span class="cal-count" aria-hidden="true">${stats.count}</span>`
+        : "";
+      const dots = stats.colors.slice(0, 4)
+        .map(color => `<i style="background:${esc(color)}"></i>`)
+        .join("");
+      const notesMark = stats.hasNotes
+        ? '<span class="cal-notes" aria-hidden="true">✎</span>'
+        : "";
+      const tabindex = key === historyFocusKey ? "0" : "-1";
+      const disabled = isFuture && !stats.count;
+      cells.push(`<td><button type="button" class="${classes.join(" ")}" data-history-date="${key}" tabindex="${tabindex}" aria-label="${esc(label)}" title="${esc(label)}"${isToday ? ' aria-current="date"' : ""}${disabled ? " disabled" : ""}><span class="cal-daynum" aria-hidden="true">${day}</span>${countBadge}<span class="cal-ease" aria-hidden="true">${esc(ease)}</span><span class="cal-dots" aria-hidden="true">${dots}</span>${notesMark}</button></td>`);
+    }
+
+    while (cells.length % 7 !== 0) {
+      cells.push('<td class="cal-blank" aria-hidden="true"></td>');
+    }
+    while (cells.length < 42) {
+      cells.push('<td class="cal-blank" aria-hidden="true"></td>');
+    }
+
+    const rows = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      rows.push(`<tr>${cells.slice(i, i + 7).join("")}</tr>`);
+    }
+    historyCalendarBodyEl.innerHTML = rows.join("");
+  }
+
+  function renderHistoryLegend() {
+    const items = SCORE_LABELS.map((label, score) =>
+      `<span class="legend-item" title="${esc(label)}"><i class="legend-swatch" style="background:var(--score-${score})"></i>${score}</span>`
+    ).join("");
+    historyLegendEl.innerHTML = `<span class="legend-ends">Hard</span>${items}<span class="legend-ends">Easy</span><span class="legend-item"><i class="legend-swatch unrated"></i>unrated</span>`;
+  }
+
+  function renderHistorySummary() {
+    const prefix = `${historyMonth.year}-${pad2(historyMonth.month + 1)}`;
+    const list = historySessions.filter(session => session.date.startsWith(prefix));
+    if (!list.length) {
+      historyMonthSummaryEl.textContent = "No sessions this month.";
+      return;
+    }
+    let sum = 0;
+    let rated = 0;
+    for (const session of list) {
+      if (session.score == null) continue;
+      sum += session.score;
+      rated++;
+    }
+    historyMonthSummaryEl.textContent =
+      `${list.length} session${list.length === 1 ? "" : "s"}` +
+      (rated ? ` · avg ease ${formatAvg(sum / rated)}` : "");
+  }
+
+  function renderHistoryChart() {
+    const endKey = todayKey();
+    const today = parseDateKey(endKey) || new Date();
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 89, 12);
+    const startKey = dateKeyOf(start);
+    const byDate = groupSessionsByDate();
+    const points = [];
+
+    for (const [key, list] of byDate) {
+      if (key < startKey || key > endKey) continue;
+      let sum = 0;
+      let rated = 0;
+      for (const session of list) {
+        if (session.score == null) continue;
+        sum += session.score;
+        rated++;
+      }
+      if (!rated) continue;
+      points.push({ key, avg: sum / rated, sessions: list.length, rated });
+    }
+    points.sort((a, b) => a.key.localeCompare(b.key));
+
+    if (!points.length) {
+      const anyScored = historySessions.some(session => session.score != null);
+      historyTrendStatsEl.textContent = anyScored
+        ? "No scored sessions in the last 90 days"
+        : "No scored sessions yet";
+      historyTrendChartEl.innerHTML = `<div class="trend-empty">${anyScored ? "No scored sessions in the last 90 days." : "Rate a session to see your progress here."}</div>`;
+      historyTrendDatesEl.innerHTML = "";
+      return;
+    }
+
+    let overallSum = 0;
+    for (const point of points) overallSum += point.avg;
+    const overall = overallSum / points.length;
+    historyTrendStatsEl.textContent =
+      `${points.length} scored day${points.length === 1 ? "" : "s"} · avg ease ${formatAvg(overall)}`;
+
+    const width = Math.max(240, Math.round(historyTrendChartEl.clientWidth || 320));
+    const height = 140;
+    const padX = 8;
+    const padY = 8;
+    const plotWidth = width - padX * 2;
+    const plotHeight = height - padY * 2;
+    const startOrdinal = dateOrdinal(startKey);
+    const endOrdinal = dateOrdinal(endKey);
+    const span = Math.max(1, endOrdinal - startOrdinal);
+    const xOf = key => padX + ((dateOrdinal(key) - startOrdinal) / span) * plotWidth;
+    const yOf = value => padY + (1 - value / 5) * plotHeight;
+
+    let grid = "";
+    for (let score = 0; score <= 5; score++) {
+      const y = yOf(score).toFixed(1);
+      grid += `<line x1="${padX}" y1="${y}" x2="${width - padX}" y2="${y}" stroke="var(--border)" stroke-width="1" opacity="${score === 0 || score === 5 ? "0.85" : "0.4"}" />`;
+    }
+
+    const rolling = [];
+    let running = 0;
+    const windowValues = [];
+    for (const point of points) {
+      windowValues.push(point.avg);
+      running += point.avg;
+      if (windowValues.length > 7) running -= windowValues.shift();
+      rolling.push({ key: point.key, avg: running / windowValues.length });
+    }
+
+    const linePoints = points
+      .map(point => `${xOf(point.key).toFixed(1)},${yOf(point.avg).toFixed(1)}`)
+      .join(" ");
+    const rollingPoints = rolling.length > 1
+      ? rolling.map(point => `${xOf(point.key).toFixed(1)},${yOf(point.avg).toFixed(1)}`).join(" ")
+      : "";
+
+    const dots = points.map(point => {
+      const x = xOf(point.key).toFixed(1);
+      const y = yOf(point.avg).toFixed(1);
+      const bucket = Math.max(0, Math.min(5, Math.round(point.avg)));
+      const tip = `${formatShortDate(point.key)}: avg ease ${formatAvg(point.avg)} (${point.rated} rated session${point.rated === 1 ? "" : "s"}${point.sessions > point.rated ? ` of ${point.sessions}` : ""})`;
+      return `<circle cx="${x}" cy="${y}" r="4.2" style="fill:var(--score-${bucket})" stroke="var(--bg-card)" stroke-width="1.4"><title>${esc(tip)}</title></circle>`;
+    }).join("");
+
+    const aria = `Ease trend: ${points.length} scored days in the last 90 days, average ${formatAvg(overall)} out of 5`;
+    historyTrendChartEl.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${esc(aria)}">${grid}${points.length > 1 ? `<polyline points="${linePoints}" fill="none" stroke="var(--text-dim)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" opacity="0.55" />` : ""}${rollingPoints ? `<polyline points="${rollingPoints}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round" opacity="0.9" />` : ""}${dots}</svg>`;
+    historyTrendDatesEl.innerHTML = `<span>${esc(formatShortDate(startKey))}</span><span>${esc(formatShortDate(endKey))}</span>`;
+  }
+
+  function updateScoreCaption() {
+    const score = dialogState && dialogState.draft ? dialogState.draft.score : null;
+    historyScoreCaptionEl.textContent = scoreLabel(score);
+  }
+
+  function updateNotesCount() {
+    historyNotesCountEl.textContent = `${historyNotesEl.value.length} / ${HISTORY_MAX_NOTES}`;
+  }
+
+  function libraryMatchesSnapshot(libraryItem, snapshot) {
+    return snapshot.id
+      ? snapshot.id === libraryItem.id
+      : snapshot.name.toLowerCase() === libraryItem.name.toLowerCase();
+  }
+
+  function buildEditorChips(draft) {
+    const libraryNames = new Set(dilatorLibrary.map(item => item.name.toLowerCase()));
+    const chips = dilatorLibrary.map(item => ({
+      id: item.id,
+      name: item.name,
+      color: safeColor(item.color, "#b063e0"),
+      orphan: false,
+      selected: draft.sizes.some(snapshot => libraryMatchesSnapshot(item, snapshot))
+    }));
+    for (const snapshot of draft.sizes) {
+      if (dilatorLibrary.some(item => libraryMatchesSnapshot(item, snapshot))) continue;
+      if (libraryNames.has(snapshot.name.toLowerCase())) continue;
+      chips.push({
+        id: snapshot.id,
+        name: snapshot.name,
+        color: safeColor(snapshot.color, "#b063e0"),
+        orphan: true,
+        selected: true
+      });
+    }
+    return chips;
+  }
+
+  function findDraftSizeIndex(draft, chip) {
+    return draft.sizes.findIndex(snapshot => {
+      if (snapshot.id && chip.id) return snapshot.id === chip.id;
+      return snapshot.name.toLowerCase() === chip.name.toLowerCase();
+    });
+  }
+
+  function rebuildDraftSizes(draft) {
+    const selectedLibraryItems = dilatorLibrary.filter(item =>
+      draft.sizes.some(snapshot => libraryMatchesSnapshot(item, snapshot))
+    );
+    const libraryIds = new Set(dilatorLibrary.map(item => item.id));
+    const libraryNames = new Set(dilatorLibrary.map(item => item.name.toLowerCase()));
+    const sizes = selectedLibraryItems.map(item => ({
+      id: item.id,
+      name: item.name,
+      color: safeColor(item.color, "#b063e0")
+    }));
+    for (const snapshot of draft.sizes) {
+      if (libraryIds.has(snapshot.id)) continue;
+      if (libraryNames.has(snapshot.name.toLowerCase())) continue;
+      if (!snapshot.name) continue;
+      sizes.push({
+        id: snapshot.id,
+        name: snapshot.name,
+        color: safeColor(snapshot.color, "#b063e0")
+      });
+    }
+    return sizes.slice(0, HISTORY_MAX_SIZES);
+  }
+
+  function draftFromSession(session) {
+    return {
+      id: session.id,
+      date: session.date,
+      score: session.score,
+      notes: session.notes,
+      sizes: session.sizes.map(size => ({ ...size }))
+    };
+  }
+
+  function newDraft(dateKey) {
+    return { id: newId(), date: dateKey, score: null, notes: "", sizes: [] };
+  }
+
+  function renderHistoryDay(dateKey) {
+    const list = sessionsForDate(dateKey).slice().sort((a, b) => timeValue(b.createdAt) - timeValue(a.createdAt));
+    const stats = dailyStats(dateKey);
+    historyDaySummaryEl.textContent =
+      `${list.length} session${list.length === 1 ? "" : "s"}` +
+      (stats.avg == null ? "" : ` · avg ease ${formatAvg(stats.avg)}`);
+    historyDayListEl.innerHTML = list.map(sessionCardHtml).join("");
+  }
+
+  function sessionCardHtml(session) {
+    const easeColor = session.score == null ? "var(--text-dim)" : `var(--score-${session.score})`;
+    const sizes = session.sizes.length
+      ? session.sizes.map(size =>
+        `<span class="session-size"><i class="dot" style="background:${esc(safeColor(size.color, "var(--text-dim)"))}"></i>${esc(size.name)}</span>`
+      ).join("")
+      : '<span class="session-size">No dilators recorded</span>';
+    const note = session.notes
+      ? `<span class="session-notes">${esc(session.notes.replace(/\s+/g, " ").trim())}</span>`
+      : "";
+    return `<li><button type="button" class="session-card" data-history-session="${esc(session.id)}" style="--ease-color:${easeColor}">
+      <span class="session-score" aria-hidden="true">${session.score == null ? "–" : session.score}</span>
+      <span class="session-main">
+        <span class="session-title">${esc(scoreLabel(session.score))}</span>
+        <span class="session-sizes">${sizes}</span>
+        ${note}
+      </span>
+      <span class="session-edit-hint" aria-hidden="true">Edit</span>
+    </button></li>`;
+  }
+
+  function renderHistoryEditor() {
+    const draft = dialogState.draft;
+    const today = todayKey();
+    historyDateEl.value = draft.date;
+    historyDateEl.max = draft.date > today ? "" : today;
+    const scoreOptions = [
+      `<label class="score-option score-none"><input type="radio" name="historyScore" value="" aria-label="No score"${draft.score == null ? " checked" : ""} /><span>No score</span></label>`
+    ];
+    for (let score = 0; score <= 5; score++) {
+      scoreOptions.push(
+        `<label class="score-option" data-score="${score}"><input type="radio" name="historyScore" value="${score}" aria-label="${esc(`${score} - ${SCORE_LABELS[score]}`)}"${draft.score === score ? " checked" : ""} /><span>${score}</span></label>`
+      );
+    }
+    historyScoreOptionsEl.innerHTML = scoreOptions.join("");
+    updateScoreCaption();
+
+    editorChips = buildEditorChips(draft);
+    historySizeOptionsEl.innerHTML = editorChips.map((chip, index) => `
+      <label class="size-chip${chip.orphan ? " orphan" : ""}" title="${esc(chip.name)}${chip.orphan ? " (removed from library)" : ""}">
+        <input type="checkbox" value="${index}"${chip.selected ? " checked" : ""} />
+        <span><i class="dot" style="background:${esc(chip.color)}"></i>${esc(chip.name)}${chip.orphan ? ' <span class="sr-only">(removed from library)</span>' : ""}</span>
+      </label>`).join("");
+
+    historyNotesEl.value = draft.notes;
+    updateNotesCount();
+    historyDeleteBtn.hidden = !dialogState.sessionId;
+    dialogState.dirty = false;
+  }
+
+  function updateHistoryEditorTitle() {
+    if (!dialogState || dialogState.view !== "editor") return;
+    const dateKey = (dialogState.draft && dialogState.draft.date) || dialogState.date;
+    const prefix = dialogState.sessionId ? "Edit" : "Log";
+    historyDialogTitleEl.textContent = parseDateKey(dateKey)
+      ? `${prefix} · ${formatDateLong(dateKey)}`
+      : `${prefix} session`;
+  }
+
+  function showHistoryView(view) {
+    if (!dialogState) return;
+    dialogState.view = view;
+    historyDayViewEl.hidden = view !== "day";
+    historyEditorViewEl.hidden = view !== "editor";
+    historyDialogFootEl.hidden = view !== "editor";
+    historyBackBtn.hidden = !(view === "editor" && dialogState.returnView === "day");
+    if (view === "day") {
+      historyDialogTitleEl.textContent = formatDateLong(dialogState.date);
+    } else {
+      updateHistoryEditorTitle();
+    }
+    try { historyDialogTitleEl.focus({ preventScroll: true }); } catch (_) {}
+  }
+
+  function openHistoryDialog() {
+    if (!historyDialogEl.open) {
+      try { historyDialogEl.showModal(); } catch (_) {}
+    }
+    requestAnimationFrame(() => {
+      try { historyDialogTitleEl.focus({ preventScroll: true }); } catch (_) {}
+    });
+  }
+
+  function openHistoryEditor(dateKey, sessionId, returnView) {
+    const existing = sessionId ? historySessions.find(session => session.id === sessionId) : null;
+    setHistoryMonthFor(dateKey);
+    historyFocusKey = dateKey;
+    dialogState = {
+      view: "editor",
+      date: dateKey,
+      sessionId: existing ? existing.id : null,
+      draft: existing ? draftFromSession(existing) : newDraft(dateKey),
+      dirty: false,
+      returnView: returnView || "close"
+    };
+    renderHistoryEditor();
+    showHistoryView("editor");
+    openHistoryDialog();
+    renderHistory();
+  }
+
+  function showHistoryDay(dateKey) {
+    setHistoryMonthFor(dateKey);
+    historyFocusKey = dateKey;
+    dialogState = {
+      view: "day",
+      date: dateKey,
+      sessionId: null,
+      draft: null,
+      dirty: false,
+      returnView: "close"
+    };
+    renderHistoryDay(dateKey);
+    showHistoryView("day");
+    openHistoryDialog();
+    renderHistory();
+  }
+
+  function openHistoryDay(dateKey) {
+    const list = sessionsForDate(dateKey);
+    if (list.length > 1) showHistoryDay(dateKey);
+    else openHistoryEditor(dateKey, list.length ? list[0].id : null, "close");
+  }
+
+  function closeHistoryDialog() {
+    try { historyDialogEl.close(); } catch (_) {}
+  }
+
+  function confirmDiscard() {
+    if (!dialogState || dialogState.view !== "editor" || !dialogState.dirty) return true;
+    return confirm("Discard unsaved changes?");
+  }
+
+  function saveDraft(addAnother) {
+    if (!dialogState || dialogState.view !== "editor") return;
+    const draft = dialogState.draft;
+    const dateKey = String(historyDateEl.value || "").trim();
+    if (!parseDateKey(dateKey)) {
+      showToast("Choose a valid date");
+      historyDateEl.focus();
+      return;
+    }
+    const existingIndex = historySessions.findIndex(session => session.id === draft.id);
+    const existing = existingIndex >= 0 ? historySessions[existingIndex] : null;
+    if (dateKey > todayKey() && (!existing || existing.date <= todayKey())) {
+      showToast("Future dates can't be logged");
+      historyDateEl.focus();
+      return;
+    }
+    const notes = String(draft.notes || "").slice(0, HISTORY_MAX_NOTES).trim();
+    const now = new Date().toISOString();
+    const session = {
+      id: draft.id,
+      date: dateKey,
+      score: isScore(draft.score) ? draft.score : null,
+      notes,
+      sizes: rebuildDraftSizes(draft),
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now
+    };
+    if (existing) historySessions[existingIndex] = session;
+    else historySessions.push(session);
+    const stored = saveHistory();
+    dialogState.date = session.date;
+    setHistoryMonthFor(session.date);
+    historyFocusKey = session.date;
+    renderHistory();
+    showToast(
+      stored
+        ? (existing ? "Session updated" : "Session saved")
+        : "Session saved for this visit only (storage is blocked)"
+    );
+    if (addAnother) {
+      openHistoryEditor(session.date, null, "day");
+      return;
+    }
+    if (dialogState && dialogState.returnView === "day") showHistoryDay(session.date);
+    else closeHistoryDialog();
+  }
+
+  function deleteDraft() {
+    if (!dialogState || dialogState.view !== "editor" || !dialogState.sessionId) return;
+    if (!confirm("Delete this session? This cannot be undone.")) return;
+    const index = historySessions.findIndex(session => session.id === dialogState.sessionId);
+    if (index < 0) {
+      closeHistoryDialog();
+      return;
+    }
+    const dateKey = dialogState.date;
+    historySessions.splice(index, 1);
+    const stored = saveHistory();
+    renderHistory();
+    showToast(stored ? "Session deleted" : "Session deleted for this visit only (storage is blocked)");
+    if (sessionsForDate(dateKey).length) showHistoryDay(dateKey);
+    else closeHistoryDialog();
+  }
+
+  function changeHistoryMonth(delta) {
+    let year = historyMonth.year;
+    let month = historyMonth.month + delta;
+    year += Math.floor(month / 12);
+    month = ((month % 12) + 12) % 12;
+    historyMonth = { year, month };
+    const now = new Date();
+    if (now.getFullYear() === year && now.getMonth() === month) historyFocusKey = todayKey();
+    else historyFocusKey = null;
+    renderHistory();
+  }
+
+  function autoLogCompletedSession(completedAtMs) {
+    const id = currentRunId || newId();
+    if (historySessions.some(session => session.id === id)) {
+      currentRunId = null;
+      return;
+    }
+    const sizes = [];
+    const seen = new Set();
+    for (const step of resolvedRoutine()) {
+      if (!dilationCompleted.has(step.uid)) continue;
+      const dilator = findDilator(step.sizeId);
+      const key = dilator.id || dilator.name;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      sizes.push({
+        id: dilator.id,
+        name: dilator.name,
+        color: safeColor(dilator.color, "#b063e0")
+      });
+    }
+    const completedAt = new Date(completedAtMs);
+    const iso = completedAt.toISOString();
+    const session = {
+      id,
+      date: dateKeyOf(completedAt),
+      score: null,
+      notes: "",
+      sizes,
+      createdAt: iso,
+      updatedAt: iso
+    };
+    historySessions.push(session);
+    const stored = saveHistory();
+    currentRunId = null;
+    renderHistory();
+    showToast(
+      stored ? "Session saved to history" : "Session saved for this visit only (storage is blocked)",
+      {
+        actionLabel: "Add details",
+        onAction: () => openHistoryEditor(session.date, id, "close"),
+        duration: 12000
+      }
+    );
+  }
+
+  // History panel controls
+  document.getElementById("historyPrevMonth").addEventListener("click", () => changeHistoryMonth(-1));
+  document.getElementById("historyNextMonth").addEventListener("click", () => changeHistoryMonth(1));
+  document.getElementById("historyToday").addEventListener("click", () => {
+    const key = todayKey();
+    setHistoryMonthFor(key);
+    historyFocusKey = key;
+    renderHistory();
+    const target = historyCalendarBodyEl.querySelector(`.cal-day[data-history-date="${key}"]`);
+    if (target) target.focus({ preventScroll: true });
+  });
+  document.getElementById("btnLogSession").addEventListener("click", () => {
+    openHistoryEditor(todayKey(), null, "close");
+  });
+  historyCalendarBodyEl.addEventListener("click", (e) => {
+    const button = e.target.closest(".cal-day");
+    if (!button || button.disabled) return;
+    historyFocusKey = button.dataset.historyDate;
+    openHistoryDay(button.dataset.historyDate);
+  });
+  historyCalendarBodyEl.addEventListener("keydown", (e) => {
+    const button = e.target.closest(".cal-day");
+    if (!button) return;
+    const current = parseDateKey(button.dataset.historyDate);
+    if (!current) return;
+    let next = null;
+    if (e.key === "PageUp" || e.key === "PageDown") {
+      e.preventDefault();
+      changeHistoryMonth(e.key === "PageUp" ? -1 : 1);
+      requestAnimationFrame(() => {
+        const target = historyCalendarBodyEl.querySelector(`.cal-day[data-history-date="${historyFocusKey}"]`);
+        if (target) target.focus({ preventScroll: true });
+      });
+      return;
+    }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+      const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" ? -7 : 7;
+      next = new Date(current);
+      next.setDate(current.getDate() + step);
+    } else if (e.key === "Home" || e.key === "End") {
+      const offset = (current.getDay() - weekStartDay() + 7) % 7;
+      next = new Date(current);
+      next.setDate(current.getDate() + (e.key === "Home" ? -offset : 6 - offset));
+    } else {
+      return;
+    }
+    e.preventDefault();
+    const key = dateKeyOf(next);
+    const monthStartKey = dateKeyOf(new Date(historyMonth.year, historyMonth.month, 1, 12));
+    const monthEndKey = dateKeyOf(new Date(historyMonth.year, historyMonth.month + 1, 0, 12));
+    if (key < monthStartKey || key > monthEndKey) return;
+    if (key > todayKey() && !sessionsForDate(key).length) return;
+    historyFocusKey = key;
+    renderHistory();
+    const target = historyCalendarBodyEl.querySelector(`.cal-day[data-history-date="${key}"]`);
+    if (target) target.focus({ preventScroll: true });
+  });
+
+  // History dialog
+  historyDialogEl.addEventListener("close", () => {
+    const dateKey = dialogState ? dialogState.date : null;
+    dialogState = null;
+    if (dateKey) historyFocusKey = dateKey;
+    renderHistory();
+    if (dateKey) {
+      const target = historyCalendarBodyEl.querySelector(`.cal-day[data-history-date="${dateKey}"]`);
+      if (target && !target.disabled) {
+        try { target.focus({ preventScroll: true }); } catch (_) {}
+      }
+    }
+  });
+  historyDialogEl.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    if (!confirmDiscard()) return;
+    closeHistoryDialog();
+  });
+  historyCloseBtn.addEventListener("click", () => {
+    if (!confirmDiscard()) return;
+    closeHistoryDialog();
+  });
+  historyBackBtn.addEventListener("click", () => {
+    if (!confirmDiscard()) return;
+    if (dialogState) showHistoryDay(dialogState.date);
+  });
+  historyCancelBtn.addEventListener("click", () => {
+    if (!confirmDiscard()) return;
+    if (dialogState && dialogState.returnView === "day" && dialogState.date) showHistoryDay(dialogState.date);
+    else closeHistoryDialog();
+  });
+  historySaveBtn.addEventListener("click", () => saveDraft(false));
+  historySaveAddBtn.addEventListener("click", () => saveDraft(true));
+  historyDeleteBtn.addEventListener("click", deleteDraft);
+  historyAddAnotherBtn.addEventListener("click", () => {
+    if (dialogState) openHistoryEditor(dialogState.date, null, "day");
+  });
+  historyDayListEl.addEventListener("click", (e) => {
+    const card = e.target.closest("[data-history-session]");
+    if (!card || !dialogState) return;
+    openHistoryEditor(dialogState.date, card.dataset.historySession, "day");
+  });
+  historyFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    saveDraft(false);
+  });
+  historyFormEl.addEventListener("change", (e) => {
+    if (!dialogState || dialogState.view !== "editor") return;
+    const draft = dialogState.draft;
+    if (e.target === historyDateEl) {
+      draft.date = e.target.value;
+      if (parseDateKey(e.target.value) && e.target.value <= todayKey()) {
+        historyDateEl.max = todayKey();
+      }
+      updateHistoryEditorTitle();
+      dialogState.dirty = true;
+      return;
+    }
+    if (e.target.name === "historyScore") {
+      draft.score = e.target.value === "" ? null : Number(e.target.value);
+      updateScoreCaption();
+      dialogState.dirty = true;
+      return;
+    }
+    if (e.target.matches(".size-chip input")) {
+      const chip = editorChips[Number(e.target.value)];
+      if (!chip) return;
+      if (e.target.checked) {
+        if (findDraftSizeIndex(draft, chip) < 0) {
+          draft.sizes.push({ id: chip.id, name: chip.name, color: chip.color });
+        }
+      } else {
+        const index = findDraftSizeIndex(draft, chip);
+        if (index >= 0) draft.sizes.splice(index, 1);
+      }
+      dialogState.dirty = true;
+    }
+  });
+  historyFormEl.addEventListener("input", (e) => {
+    if (!dialogState || dialogState.view !== "editor") return;
+    if (e.target === historyNotesEl) {
+      dialogState.draft.notes = e.target.value.slice(0, HISTORY_MAX_NOTES);
+      updateNotesCount();
+      dialogState.dirty = true;
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (historyResizeRaf) cancelAnimationFrame(historyResizeRaf);
+    historyResizeRaf = requestAnimationFrame(() => {
+      historyResizeRaf = 0;
+      renderHistoryChart();
+    });
+  });
+
+  // Export / Import backup
   document.getElementById("btnDilationExport").addEventListener("click", () => {
+    const sessions = historySessions.slice().sort((a, b) =>
+      a.date.localeCompare(b.date) ||
+      timeValue(a.createdAt) - timeValue(b.createdAt) ||
+      a.id.localeCompare(b.id)
+    );
     const payload = {
-      version: 1,
+      version: 2,
+      exportedAt: new Date().toISOString(),
       library: dilatorLibrary,
       routine: dilatorRoutine,
-      muted: dilationMuted
+      muted: dilationMuted,
+      history: { version: 1, sessions }
     };
     const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "dilation-timer-config.json";
+    a.download = `dilation-timer-backup-${todayKey()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast("Exported dilation-timer-config.json");
+    showToast(`Exported backup with ${sessions.length} session${sessions.length === 1 ? "" : "s"}`);
   });
+
+  function parseBackupConfig(data) {
+    if (!data || !Array.isArray(data.library) || !data.library.length) return null;
+    const nextLibrary = data.library
+      .filter(item => item && typeof item.name === "string" && item.name.trim())
+      .map((item, index) => ({
+        id: (typeof item.id === "string" && item.id.trim())
+          ? item.id.trim()
+          : `lib-${Date.now()}-${index}`,
+        name: item.name.trim(),
+        color: safeColor(item.color, SIZE_PALETTE[index % SIZE_PALETTE.length])
+      }));
+    if (!nextLibrary.length) return null;
+    const ids = new Set(nextLibrary.map(item => item.id));
+    const rawRoutine = Array.isArray(data.routine) && data.routine.length
+      ? data.routine
+      : [{ sizeId: nextLibrary[0].id, minutes: 10 }];
+    const nextRoutine = rawRoutine.map((step, index) => ({
+      uid: (step && typeof step.uid === "string" && step.uid.trim())
+        ? step.uid.trim()
+        : `step-${Date.now()}-${index}`,
+      sizeId: (step && ids.has(step.sizeId)) ? step.sizeId : nextLibrary[0].id,
+      minutes: Math.max(1, Math.min(90, Math.round(Number(step && step.minutes) || 10)))
+    }));
+    return {
+      library: nextLibrary,
+      routine: nextRoutine,
+      muted: typeof data.muted === "boolean" ? data.muted : null
+    };
+  }
+
+  function parseBackup(data) {
+    const config = parseBackupConfig(data);
+    let sessions = null;
+    let dropped = 0;
+    if (data && data.history && typeof data.history === "object") {
+      const source = Array.isArray(data.history.sessions)
+        ? data.history.sessions
+        : (Array.isArray(data.history) ? data.history : null);
+      if (source) {
+        if (source.length > HISTORY_MAX_SESSIONS) {
+          throw new Error("Backup contains too many sessions (max 10,000)");
+        }
+        const normalized = normalizeHistoryPayload({ sessions: source });
+        dropped = normalized.dropped;
+        if (normalized.sessions.length) sessions = normalized.sessions;
+        else if (source.length) dropped = source.length;
+      }
+    }
+    if (!config && !sessions) {
+      if (data && Array.isArray(data.library)) {
+        throw new Error(data.library.length
+          ? "Invalid config: library has no named sizes"
+          : "Invalid config: missing library array");
+      }
+      throw new Error("No dilation timer data found in this file");
+    }
+    return { config, sessions, dropped };
+  }
+
+  function applyImportedConfig(config) {
+    if (!config) return;
+    dilatorLibrary = config.library;
+    dilatorRoutine = config.routine;
+    if (config.muted !== null) {
+      dilationMuted = config.muted;
+      try { localStorage.setItem(MUTE_KEY, dilationMuted ? "1" : "0"); } catch (_) {}
+    }
+    saveLibrary();
+    saveRoutine();
+    dilationCompleted.clear();
+    loadStage(0);
+  }
+
+  function mergeImportedSessions(incoming) {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      if (raw) {
+        const stored = normalizeHistoryPayload(JSON.parse(raw)).sessions;
+        const combined = new Map(stored.map(session => [session.id, session]));
+        for (const session of historySessions) {
+          const existing = combined.get(session.id);
+          if (!existing || timeValue(session.updatedAt) > timeValue(existing.updatedAt)) {
+            combined.set(session.id, session);
+          }
+        }
+        historySessions = [...combined.values()];
+      }
+    } catch (_) {}
+    const byId = new Map(historySessions.map(session => [session.id, session]));
+    let added = 0;
+    let updated = 0;
+    let kept = 0;
+    for (const session of incoming) {
+      const existing = byId.get(session.id);
+      if (!existing) {
+        byId.set(session.id, session);
+        added++;
+      } else if (timeValue(session.updatedAt) > timeValue(existing.updatedAt)) {
+        byId.set(session.id, session);
+        updated++;
+      } else {
+        kept++;
+      }
+    }
+    historySessions = [...byId.values()];
+    return { added, updated, kept };
+  }
+
+  function replaceImportedSessions(incoming) {
+    historySessions = incoming.slice();
+    return { added: incoming.length, updated: 0, kept: 0 };
+  }
+
+  function showImportDialog(parsed, fileName) {
+    const sessions = parsed.sessions || [];
+    const dates = sessions.map(session => session.date).sort();
+    const range = dates.length
+      ? (dates[0] === dates[dates.length - 1]
+        ? formatShortDate(dates[0])
+        : `${formatShortDate(dates[0])} – ${formatShortDate(dates[dates.length - 1])}`)
+      : "";
+    const byId = new Map(historySessions.map(session => [session.id, session]));
+    let added = 0;
+    let updated = 0;
+    let kept = 0;
+    for (const session of sessions) {
+      const existing = byId.get(session.id);
+      if (!existing) added++;
+      else if (timeValue(session.updatedAt) > timeValue(existing.updatedAt)) updated++;
+      else kept++;
+    }
+    const lines = [];
+    lines.push(`<strong>${esc(fileName || "Backup")}</strong>`);
+    lines.push(`${sessions.length} session${sessions.length === 1 ? "" : "s"}${range ? ` (${esc(range)})` : ""}.`);
+    lines.push(parsed.config
+      ? `Includes a library of ${parsed.config.library.length} size${parsed.config.library.length === 1 ? "" : "s"} and a ${parsed.config.routine.length}-step routine.`
+      : "No valid library or routine settings in this file.");
+    lines.push(`Merge preview: <strong>${added}</strong> new, <strong>${updated}</strong> updated, <strong>${kept}</strong> unchanged.`);
+    if (parsed.dropped) {
+      lines.push(`${parsed.dropped} invalid session${parsed.dropped === 1 ? "" : "s"} will be skipped.`);
+    }
+    importSummaryEl.innerHTML = lines.join("<br>");
+    importConfigRowEl.hidden = !parsed.config;
+    importIncludeConfigEl.checked = !!parsed.config;
+    pendingImport = parsed;
+    if (!importDialogEl.open) {
+      try { importDialogEl.showModal(); } catch (_) {}
+    }
+  }
+
+  function cancelPendingImport() {
+    pendingImport = null;
+    try { importDialogEl.close(); } catch (_) {}
+  }
+
+  function applyPendingImport(mode) {
+    const pending = pendingImport;
+    if (!pending) return;
+    const importConfig = !!(pending.config && importIncludeConfigEl.checked);
+    const result = mode === "merge"
+      ? mergeImportedSessions(pending.sessions || [])
+      : replaceImportedSessions(pending.sessions || []);
+    if (importConfig) applyImportedConfig(pending.config);
+    const stored = saveHistory();
+    renderHistory();
+    pendingImport = null;
+    try { importDialogEl.close(); } catch (_) {}
+    const settingsNote = importConfig ? " · settings imported" : "";
+    const storageNote = stored ? "" : " · storage blocked, kept for this visit";
+    if (mode === "merge") {
+      showToast(`Merged backup: ${result.added} added, ${result.updated} updated, ${result.kept} unchanged${settingsNote}${storageNote}`);
+    } else {
+      showToast(`Replaced history with ${result.added} session${result.added === 1 ? "" : "s"}${settingsNote}${storageNote}`);
+    }
+  }
+
+  importCloseBtn.addEventListener("click", cancelPendingImport);
+  btnImportCancelEl.addEventListener("click", cancelPendingImport);
+  importDialogEl.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    cancelPendingImport();
+  });
+  btnImportMergeEl.addEventListener("click", () => applyPendingImport("merge"));
+  btnImportReplaceEl.addEventListener("click", () => applyPendingImport("replace"));
 
   const importInput = document.getElementById("dilationImportInput");
   document.getElementById("btnDilationImport").addEventListener("click", () => importInput.click());
@@ -1647,52 +3650,37 @@
     importInput.value = "";
     if (!file) return;
     try {
+      if (file.size > HISTORY_MAX_FILE_BYTES) {
+        throw new Error("Backup file is too large (max 5 MB)");
+      }
       const data = JSON.parse(await file.text());
-      if (!data || !Array.isArray(data.library) || !data.library.length) {
-        throw new Error("Invalid config: missing library array");
+      const parsed = parseBackup(data);
+      if (parsed.sessions) {
+        showImportDialog(parsed, file.name);
+        return;
       }
-      const palette = ["#a855f7", "#38bdf8", "#34d399", "#fb923c", "#ec4899", "#facc15"];
-      const nextLib = data.library
-        .filter(d => d && typeof d.name === "string" && d.name.trim())
-        .map((d, i) => ({
-          id: (typeof d.id === "string" && d.id.trim()) ? d.id.trim() : `lib-${Date.now()}-${i}`,
-          name: d.name.trim(),
-          color: (typeof d.color === "string" && /^#[0-9a-fA-F]{3,8}$/.test(d.color.trim()))
-            ? d.color.trim()
-            : palette[i % palette.length]
-        }));
-      if (!nextLib.length) throw new Error("Invalid config: library has no named sizes");
-      const libIds = new Set(nextLib.map(d => d.id));
-      const rawRoutine = Array.isArray(data.routine) && data.routine.length
-        ? data.routine
-        : [{ sizeId: nextLib[0].id, minutes: 10 }];
-      const nextRoutine = rawRoutine.map((s, i) => ({
-        uid: (s && typeof s.uid === "string" && s.uid.trim()) ? s.uid.trim() : `step-${Date.now()}-${i}`,
-        sizeId: (s && libIds.has(s.sizeId)) ? s.sizeId : nextLib[0].id,
-        minutes: Math.max(1, Math.min(90, Math.round(Number(s && s.minutes) || 10)))
-      }));
-      dilatorLibrary = nextLib;
-      dilatorRoutine = nextRoutine;
-      if (typeof data.muted === "boolean") {
-        dilationMuted = data.muted;
-        try { localStorage.setItem(MUTE_KEY, dilationMuted ? "1" : "0"); } catch (_) {}
-      }
-      saveLibrary();
-      saveRoutine();
-      dilationCompleted.clear();
-      loadStage(0);
-      showToast(`Imported ${nextLib.length} sizes and ${nextRoutine.length} steps`);
+      applyImportedConfig(parsed.config);
+      const sizeCount = parsed.config.library.length;
+      const stepCount = parsed.config.routine.length;
+      showToast(
+        `Imported ${sizeCount} size${sizeCount === 1 ? "" : "s"} and ${stepCount} step${stepCount === 1 ? "" : "s"}` +
+        (parsed.dropped ? ` · skipped ${parsed.dropped} invalid session${parsed.dropped === 1 ? "" : "s"}` : "")
+      );
     } catch (err) {
-      showToast(err.message || "Could not import JSON config");
+      showToast(err.message || "Could not import backup");
     }
   });
 
   // Keyboard shortcuts
   document.addEventListener("keydown", (e) => {
-    const tag = (e.target && e.target.tagName || "").toUpperCase();
-    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(tag) || (e.target && e.target.isContentEditable);
+    const target = e.target;
+    const tag = (target && target.tagName || "").toUpperCase();
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(tag) || (target && target.isContentEditable);
     if (typing) return;
+    if (document.querySelector("dialog[open]")) return;
+    if (target && target.closest && target.closest("#historyPanel")) return;
     if (e.code === "Space" || e.key === " ") {
+      if (target && target.closest && target.closest("button, a, input, select, textarea, summary, [contenteditable]")) return;
       e.preventDefault();
       toggleTimer();
     } else if (e.key === "n" || e.key === "N") {
@@ -1705,6 +3693,8 @@
   });
 
   restoreSessionState();
+  renderHistory();
+  if (historyLoadFailed) showToast("Couldn't read saved history in this browser");
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {

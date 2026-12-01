@@ -10,6 +10,10 @@ Live page: https://suzumi-nagata.github.io/dilation-timer/
 - Custom dilator library (names, colors, and progression order)
 - Drag-and-drop and arrow-button reordering for both routine and library
 - Press `Space` or use Start/Pause; tap the clock to edit the remaining time (`N` for next size, `R` to reset size)
+- Session history calendar with multiple sessions per day, optional 0–5 ease scores, notes, and the dilators used
+- Finished timer sessions are logged automatically; tap a day to add details, or use **+ Log session** with the editor's date field to backfill any past date
+- Calendar tinting by daily average ease plus a 90-day trend chart
+- Backup export includes the library, routine, and session history; import can merge or replace history
 - Optional audio chime and Screen Wake Lock while running
 - Optional motivational and breathing reminders at random intervals (editable in `support_messages.json`)
 - Transition phrases between sizes (`transition_phrases.json`) and completion phrases (`finish_phrases.json`)
@@ -17,3 +21,13 @@ Live page: https://suzumi-nagata.github.io/dilation-timer/
 - Phrase files are cached by the service worker for offline use
 - Dark and light themes (shared with the main blog and garden)
 - Settings saved locally in browser `localStorage` (no backend, no tracking)
+
+## Backups
+
+The history panel's **Export backup** button downloads
+`dilation-timer-backup-YYYY-MM-DD.json`, containing the dilator library, routine, mute
+preference, and every session. **Import backup** also accepts old config-only files. When a
+backup contains sessions, you can merge it into the current history (for the same session,
+the most recently edited version wins) or replace the current history. The library and
+routine in the backup can be imported, or left untouched when syncing history between
+devices with different setups.

@@ -1,7 +1,7 @@
 {
   "name": "Dilation Timer",
   "short_name": "Dilation",
-  "description": "Multi-size dilation timer with custom library, per-step durations, and local browser storage.",
+  "description": "Multi-size dilation timer with custom library, per-step durations, session history, and local browser storage.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
