@@ -797,6 +797,87 @@
   .trend-empty { padding: 14px 4px; text-align: center; font-size: 12px; color: var(--text-muted); }
   .trend-caption { margin-top: 5px; font-size: 10.5px; color: var(--text-dim); }
 
+  .history-notes-feed {
+    max-width: 640px;
+    margin: 14px auto 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .notes-feed-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .note-row {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 11px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--bg-card);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.12s, background-color 0.12s;
+  }
+
+  .note-row:hover { border-color: var(--accent); background: var(--bg-hover); }
+
+  .note-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .note-date { font-weight: 700; color: var(--text); }
+  .note-time { font-family: var(--mono); font-size: 10.5px; }
+
+  .note-score {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border: 1px solid color-mix(in srgb, var(--ease-color, var(--border)) 55%, var(--border));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ease-color, var(--text-dim)) 20%, var(--bg-card));
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .note-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-muted);
+  }
+
+  .day-empty,
+  .notes-empty {
+    padding: 16px 10px;
+    border: 1px dashed var(--border);
+    border-radius: 11px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
   .history-footer {
     display: flex;
     gap: 8px;
@@ -921,6 +1002,8 @@
   }
 
   .session-main { flex: 1; min-width: 0; }
+  .session-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  .session-time { font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
   .session-title { display: block; font-size: 12.5px; font-weight: 700; }
 
   .session-sizes {
@@ -976,6 +1059,15 @@
   .history-date-input:focus { border-color: var(--accent); }
 
   [data-theme="light"] .history-date-input { color-scheme: light; }
+
+  .history-date-time {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .history-date-time > div { min-width: 0; }
+  .history-date-time .field-label { margin-top: 0; }
 
   .score-options { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
   .score-option { position: relative; }
@@ -1261,6 +1353,14 @@
         <div class="trend-caption">Daily average (0 hard – 5 easy); dashed line = last 7 scored days. Showing the last 90 days.</div>
       </figure>
 
+      <section class="history-notes-feed" id="historyNotesFeed">
+        <div class="trend-head">
+          <h3>Recent notes</h3>
+          <span class="trend-stats" id="historyNotesFeedCount"></span>
+        </div>
+        <ul class="notes-feed-list" id="historyNotesFeedList"></ul>
+      </section>
+
       <div class="history-footer">
         <button type="button" class="btn btn-sm" id="btnDilationExport" title="Download library, routine, and session history as JSON">⬇ Export backup</button>
         <button type="button" class="btn btn-sm" id="btnDilationImport" title="Load a backup JSON and merge or replace history">⬆ Import backup</button>
@@ -1301,8 +1401,16 @@
 
       <section id="historyEditorView" hidden>
         <form id="historySessionForm" novalidate>
-          <label class="field-label" for="historyDate">Date</label>
-          <input type="date" id="historyDate" class="history-date-input" />
+          <div class="history-date-time">
+            <div>
+              <label class="field-label" for="historyDate">Date</label>
+              <input type="date" id="historyDate" class="history-date-input" />
+            </div>
+            <div>
+              <label class="field-label" for="historyTime">Time</label>
+              <input type="time" id="historyTime" class="history-date-input" step="60" />
+            </div>
+          </div>
           <div class="field-label">How easy was it?</div>
           <fieldset id="historyScoreFieldset" style="border:0;padding:0;margin:0;">
             <legend class="sr-only">Ease score, 0 very hard to 5 very easy, or no score</legend>
@@ -2417,6 +2525,8 @@
   const historyTrendStatsEl = document.getElementById("historyTrendStats");
   const historyTrendChartEl = document.getElementById("historyTrendChart");
   const historyTrendDatesEl = document.getElementById("historyTrendDates");
+  const historyNotesFeedCountEl = document.getElementById("historyNotesFeedCount");
+  const historyNotesFeedListEl = document.getElementById("historyNotesFeedList");
   const historyDialogEl = document.getElementById("historyDialog");
   const historyDialogTitleEl = document.getElementById("historyDialogTitle");
   const historyBackBtn = document.getElementById("historyBack");
@@ -2428,6 +2538,7 @@
   const historyEditorViewEl = document.getElementById("historyEditorView");
   const historyFormEl = document.getElementById("historySessionForm");
   const historyDateEl = document.getElementById("historyDate");
+  const historyTimeEl = document.getElementById("historyTime");
   const historyScoreOptionsEl = document.getElementById("historyScoreOptions");
   const historyScoreCaptionEl = document.getElementById("historyScoreCaption");
   const historySizeOptionsEl = document.getElementById("historySizeOptions");
@@ -2531,6 +2642,60 @@
     return Number.isFinite(parsed) ? parsed : 0;
   }
 
+  function localTimeKey(date) {
+    return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  }
+
+  function isValidTimeKey(value) {
+    return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value || ""));
+  }
+
+  function normalizeTimeKey(value, fallbackDate) {
+    const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(value || "").trim());
+    if (match) {
+      const hours = Number(match[1]);
+      const minutes = Number(match[2]);
+      if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
+        return `${pad2(hours)}:${pad2(minutes)}`;
+      }
+    }
+    return fallbackDate ? localTimeKey(fallbackDate) : "12:00";
+  }
+
+  function timeInputToKey(value) {
+    const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(value || "").trim());
+    if (!match) return "";
+    const hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return "";
+    return `${pad2(hours)}:${pad2(minutes)}`;
+  }
+
+  function formatSessionTime(value) {
+    if (!isValidTimeKey(value)) return String(value || "");
+    const [hours, minutes] = value.split(":").map(Number);
+    const date = new Date(2000, 0, 1, hours, minutes, 0, 0);
+    try {
+      return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);
+    } catch (_) {
+      return value;
+    }
+  }
+
+  function formatFeedDate(key) {
+    const date = parseDateKey(key);
+    if (!date) return String(key || "");
+    try {
+      return new Intl.DateTimeFormat(undefined, {
+        month: "short",
+        day: "numeric",
+        year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric"
+      }).format(date);
+    } catch (_) {
+      return key;
+    }
+  }
+
   function newId() {
     try {
       if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -2600,9 +2765,11 @@
     const created = Number.isFinite(createdMs) ? createdMs : fallbackMs;
     const updatedMs = typeof raw.updatedAt === "string" ? Date.parse(raw.updatedAt) : NaN;
     const updated = Number.isFinite(updatedMs) ? updatedMs : created;
+    const time = normalizeTimeKey(raw.time, new Date(created));
     return {
       id,
       date,
+      time,
       score,
       notes,
       sizes,
@@ -2654,7 +2821,11 @@
   function sessionsForDate(dateKey) {
     return historySessions
       .filter(session => session.date === dateKey)
-      .sort((a, b) => timeValue(a.createdAt) - timeValue(b.createdAt) || a.id.localeCompare(b.id));
+      .sort((a, b) =>
+        String(a.time || "").localeCompare(String(b.time || "")) ||
+        timeValue(a.createdAt) - timeValue(b.createdAt) ||
+        a.id.localeCompare(b.id)
+      );
   }
 
   function groupSessionsByDate() {
@@ -2720,6 +2891,7 @@
     renderHistoryLegend();
     renderHistorySummary();
     renderHistoryChart();
+    renderHistoryNotesFeed();
   }
 
   function renderHistoryCalendar() {
@@ -2932,6 +3104,40 @@
     historyTrendDatesEl.innerHTML = `<span>${esc(formatShortDate(startKey))}</span><span>${esc(formatShortDate(endKey))}</span>`;
   }
 
+  function renderHistoryNotesFeed() {
+    const notes = historySessions
+      .filter(session => session.notes && session.notes.trim())
+      .sort((a, b) =>
+        b.date.localeCompare(a.date) ||
+        String(b.time || "").localeCompare(String(a.time || "")) ||
+        timeValue(b.updatedAt) - timeValue(a.updatedAt)
+      );
+    const limit = 8;
+    const shown = notes.slice(0, limit);
+    historyNotesFeedCountEl.textContent = !notes.length
+      ? ""
+      : (notes.length > limit
+        ? `Latest ${limit} of ${notes.length} notes`
+        : `${notes.length} note${notes.length === 1 ? "" : "s"}`);
+    if (!shown.length) {
+      historyNotesFeedListEl.innerHTML = '<li class="notes-empty">Notes you add to a session will appear here.</li>';
+      return;
+    }
+    historyNotesFeedListEl.innerHTML = shown.map(session => {
+      const easeColor = session.score == null ? "var(--text-dim)" : `var(--score-${session.score})`;
+      const scoreText = session.score == null ? "–" : String(session.score);
+      return `<li><button type="button" class="note-row" data-history-session="${esc(session.id)}" data-history-date="${esc(session.date)}" style="--ease-color:${easeColor}">
+        <span class="note-meta">
+          <span class="note-date">${esc(formatFeedDate(session.date))}</span>
+          <span class="note-time">${esc(formatSessionTime(session.time))}</span>
+          <span class="note-score" aria-hidden="true">${scoreText}</span>
+          <span class="sr-only">${esc(scoreLabel(session.score))}</span>
+        </span>
+        <span class="note-text">${esc(session.notes)}</span>
+      </button></li>`;
+    }).join("");
+  }
+
   function updateScoreCaption() {
     const score = dialogState && dialogState.draft ? dialogState.draft.score : null;
     historyScoreCaptionEl.textContent = scoreLabel(score);
@@ -3005,6 +3211,7 @@
     return {
       id: session.id,
       date: session.date,
+      time: session.time,
       score: session.score,
       notes: session.notes,
       sizes: session.sizes.map(size => ({ ...size }))
@@ -3012,16 +3219,38 @@
   }
 
   function newDraft(dateKey) {
-    return { id: newId(), date: dateKey, score: null, notes: "", sizes: [] };
+    return {
+      id: newId(),
+      date: dateKey,
+      time: localTimeKey(new Date()),
+      score: null,
+      notes: "",
+      sizes: []
+    };
   }
 
   function renderHistoryDay(dateKey) {
-    const list = sessionsForDate(dateKey).slice().sort((a, b) => timeValue(b.createdAt) - timeValue(a.createdAt));
+    const list = sessionsForDate(dateKey);
     const stats = dailyStats(dateKey);
+    if (!list.length) {
+      historyDaySummaryEl.textContent = "No sessions logged for this day.";
+      historyDayListEl.innerHTML = '<li class="day-empty">Use + Add session to log the first one.</li>';
+      historyAddAnotherBtn.textContent = "+ Add session";
+      return;
+    }
+    const times = list.map(session => session.time).filter(isValidTimeKey);
+    let timeRange = "";
+    if (list.length > 1 && times.length) {
+      const first = formatSessionTime(times[0]);
+      const last = formatSessionTime(times[times.length - 1]);
+      timeRange = first === last ? first : `${first} – ${last}`;
+    }
     historyDaySummaryEl.textContent =
       `${list.length} session${list.length === 1 ? "" : "s"}` +
+      (timeRange ? ` · ${timeRange}` : "") +
       (stats.avg == null ? "" : ` · avg ease ${formatAvg(stats.avg)}`);
     historyDayListEl.innerHTML = list.map(sessionCardHtml).join("");
+    historyAddAnotherBtn.textContent = "+ Add another session";
   }
 
   function sessionCardHtml(session) {
@@ -3037,7 +3266,10 @@
     return `<li><button type="button" class="session-card" data-history-session="${esc(session.id)}" style="--ease-color:${easeColor}">
       <span class="session-score" aria-hidden="true">${session.score == null ? "–" : session.score}</span>
       <span class="session-main">
-        <span class="session-title">${esc(scoreLabel(session.score))}</span>
+        <span class="session-head">
+          <span class="session-time">${esc(formatSessionTime(session.time))}</span>
+          <span class="session-title">${esc(scoreLabel(session.score))}</span>
+        </span>
         <span class="session-sizes">${sizes}</span>
         ${note}
       </span>
@@ -3050,6 +3282,7 @@
     const today = todayKey();
     historyDateEl.value = draft.date;
     historyDateEl.max = draft.date > today ? "" : today;
+    historyTimeEl.value = isValidTimeKey(draft.time) ? draft.time : localTimeKey(new Date());
     const scoreOptions = [
       `<label class="score-option score-none"><input type="radio" name="historyScore" value="" aria-label="No score"${draft.score == null ? " checked" : ""} /><span>No score</span></label>`
     ];
@@ -3143,9 +3376,7 @@
   }
 
   function openHistoryDay(dateKey) {
-    const list = sessionsForDate(dateKey);
-    if (list.length > 1) showHistoryDay(dateKey);
-    else openHistoryEditor(dateKey, list.length ? list[0].id : null, "close");
+    showHistoryDay(dateKey);
   }
 
   function closeHistoryDialog() {
@@ -3166,6 +3397,12 @@
       historyDateEl.focus();
       return;
     }
+    const timeKey = timeInputToKey(historyTimeEl.value);
+    if (!timeKey) {
+      showToast("Choose a valid time");
+      historyTimeEl.focus();
+      return;
+    }
     const existingIndex = historySessions.findIndex(session => session.id === draft.id);
     const existing = existingIndex >= 0 ? historySessions[existingIndex] : null;
     if (dateKey > todayKey() && (!existing || existing.date <= todayKey())) {
@@ -3178,6 +3415,7 @@
     const session = {
       id: draft.id,
       date: dateKey,
+      time: timeKey,
       score: isScore(draft.score) ? draft.score : null,
       notes,
       sizes: rebuildDraftSizes(draft),
@@ -3217,8 +3455,7 @@
     const stored = saveHistory();
     renderHistory();
     showToast(stored ? "Session deleted" : "Session deleted for this visit only (storage is blocked)");
-    if (sessionsForDate(dateKey).length) showHistoryDay(dateKey);
-    else closeHistoryDialog();
+    showHistoryDay(dateKey);
   }
 
   function changeHistoryMonth(delta) {
@@ -3258,6 +3495,7 @@
     const session = {
       id,
       date: dateKeyOf(completedAt),
+      time: localTimeKey(completedAt),
       score: null,
       notes: "",
       sizes,
@@ -3378,6 +3616,11 @@
     if (!card || !dialogState) return;
     openHistoryEditor(dialogState.date, card.dataset.historySession, "day");
   });
+  historyNotesFeedListEl.addEventListener("click", (e) => {
+    const row = e.target.closest("[data-history-session]");
+    if (!row) return;
+    openHistoryEditor(row.dataset.historyDate, row.dataset.historySession, "close");
+  });
   historyFormEl.addEventListener("submit", (e) => {
     e.preventDefault();
     saveDraft(false);
@@ -3391,6 +3634,11 @@
         historyDateEl.max = todayKey();
       }
       updateHistoryEditorTitle();
+      dialogState.dirty = true;
+      return;
+    }
+    if (e.target === historyTimeEl) {
+      draft.time = e.target.value;
       dialogState.dirty = true;
       return;
     }
