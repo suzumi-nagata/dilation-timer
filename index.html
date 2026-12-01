@@ -889,6 +889,30 @@
     margin-top: 10px;
   }
 
+  .notes-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 10px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .notes-page-size {
+    min-height: 30px;
+    padding: 4px 6px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    outline: none;
+  }
+
+  .notes-page-size:focus { border-color: var(--accent); }
+
   .note-row {
     width: 100%;
     display: flex;
@@ -1499,6 +1523,17 @@
           <h3>All notes</h3>
           <span class="trend-stats" id="historyNotesViewCount"></span>
         </div>
+        <div class="notes-toolbar">
+          <label for="historyNotesPageSize">Show</label>
+          <select id="historyNotesPageSize" class="notes-page-size">
+            <option value="5" selected>5</option>
+            <option value="10">10</option>
+            <option value="20">20</option>
+            <option value="30">30</option>
+            <option value="50">50</option>
+          </select>
+          <span>per page</span>
+        </div>
         <ul class="notes-feed-list" id="historyNotesList"></ul>
         <div class="notes-more" id="historyNotesMore" hidden>
           <span class="trend-stats" id="historyNotesMoreText"></span>
@@ -1629,6 +1664,7 @@
   const COACH_KEY = "dilation-timer-coach";
   const ALERTS_KEY = "dilation-timer-alerts";
   const TIME_FORMAT_KEY = "dilation-timer-time-format";
+  const NOTES_PAGE_KEY = "dilation-timer-notes-page-size";
   const SESSION_KEY = "dilation-timer-session-v1";
   const HISTORY_KEY = "dilation-timer-history-v1";
   const HISTORY_MAX_SESSIONS = 10000;
@@ -1825,6 +1861,12 @@
       if (dlg && dlg.open && dialogState && dialogState.view === "day") {
         renderHistoryDay(dialogState.date);
       }
+    }
+    if (e.key === null || e.key === NOTES_PAGE_KEY) {
+      const saved = Number(safeStorageGet(NOTES_PAGE_KEY));
+      notesPageSize = NOTES_PAGE_SIZES.includes(saved) ? saved : 5;
+      notesShown = notesPageSize;
+      renderHistoryNotesView();
     }
   });
   // Match the blog: follow the OS only while no explicit choice is saved.
@@ -2704,6 +2746,7 @@
   const historyNotesMoreEl = document.getElementById("historyNotesMore");
   const historyNotesMoreTextEl = document.getElementById("historyNotesMoreText");
   const historyNotesLoadMoreEl = document.getElementById("historyNotesLoadMore");
+  const historyNotesPageSizeEl = document.getElementById("historyNotesPageSize");
   const historyDialogEl = document.getElementById("historyDialog");
   const historyDialogTitleEl = document.getElementById("historyDialogTitle");
   const historyBackBtn = document.getElementById("historyBack");
@@ -2750,8 +2793,12 @@
   let historyResizeRaf = 0;
   let historyTab = "calendar";
   let lastHistoryChartWidth = 640;
-  const NOTES_PAGE_SIZE = 30;
-  let notesShown = NOTES_PAGE_SIZE;
+  const NOTES_PAGE_SIZES = [5, 10, 20, 30, 50];
+  let notesPageSize = (() => {
+    const saved = Number(safeStorageGet(NOTES_PAGE_KEY));
+    return NOTES_PAGE_SIZES.includes(saved) ? saved : 5;
+  })();
+  let notesShown = notesPageSize;
   const initialTrendRange = defaultTrendRange();
   let historyTrendFrom = initialTrendRange.from;
   let historyTrendTo = initialTrendRange.to;
@@ -3301,6 +3348,7 @@
     historyNotesTabCountEl.textContent = count ? String(count) : "";
     historyNotesTabCountEl.hidden = !count;
     historyNotesViewCountEl.textContent = count ? `${count} note${count === 1 ? "" : "s"}` : "";
+    historyNotesPageSizeEl.value = String(notesPageSize);
     if (historyTab !== "notes") return;
     if (!count) {
       historyNotesListEl.innerHTML = '<li class="notes-empty">Notes you add to a session will appear here.</li>';
@@ -3942,7 +3990,14 @@
     openHistoryEditor(row.dataset.historyDate, row.dataset.historySession, "close");
   });
   historyNotesLoadMoreEl.addEventListener("click", () => {
-    notesShown += NOTES_PAGE_SIZE;
+    notesShown += notesPageSize;
+    renderHistoryNotesView();
+  });
+  historyNotesPageSizeEl.addEventListener("change", () => {
+    const value = Number(historyNotesPageSizeEl.value);
+    notesPageSize = NOTES_PAGE_SIZES.includes(value) ? value : 5;
+    notesShown = notesPageSize;
+    try { localStorage.setItem(NOTES_PAGE_KEY, String(notesPageSize)); } catch (_) {}
     renderHistoryNotesView();
   });
   historyFormEl.addEventListener("submit", (e) => {
@@ -4039,6 +4094,7 @@
       routine: dilatorRoutine,
       muted: dilationMuted,
       timeFormat: timeFormat,
+      notesPageSize: notesPageSize,
       history: { version: 1, sessions }
     };
     const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" });
@@ -4080,7 +4136,8 @@
       library: nextLibrary,
       routine: nextRoutine,
       muted: typeof data.muted === "boolean" ? data.muted : null,
-      timeFormat: (data.timeFormat === "12" || data.timeFormat === "24") ? data.timeFormat : null
+      timeFormat: (data.timeFormat === "12" || data.timeFormat === "24") ? data.timeFormat : null,
+      notesPageSize: NOTES_PAGE_SIZES.includes(Number(data.notesPageSize)) ? Number(data.notesPageSize) : null
     };
   }
 
@@ -4125,6 +4182,11 @@
       timeFormat = config.timeFormat;
       try { localStorage.setItem(TIME_FORMAT_KEY, timeFormat); } catch (_) {}
       updateTimeFormatButton();
+    }
+    if (config.notesPageSize) {
+      notesPageSize = config.notesPageSize;
+      notesShown = notesPageSize;
+      try { localStorage.setItem(NOTES_PAGE_KEY, String(notesPageSize)); } catch (_) {}
     }
     saveLibrary();
     saveRoutine();
@@ -4197,6 +4259,9 @@
       lines.push(`Includes a library of ${parsed.config.library.length} size${parsed.config.library.length === 1 ? "" : "s"} and a ${parsed.config.routine.length}-step routine.`);
       if (parsed.config.timeFormat) {
         lines.push(`Time display preference: ${parsed.config.timeFormat}-hour.`);
+      }
+      if (parsed.config.notesPageSize) {
+        lines.push(`Notes per page: ${parsed.config.notesPageSize}.`);
       }
     } else {
       lines.push("No valid library or routine settings in this file.");
