@@ -14,7 +14,7 @@ Live page: https://suzumi-nagata.github.io/dilation-timer/
 - Clicking any day opens the same session list, ordered early to late, with an add-session button
 - Separate **Calendar** and **Notes** tabs: browse progress or read every note with its date, time, and score. Notes loads 5 at a time (configurable to 10, 20, 30, or 50 per page) with a **Load more** button, so a large history stays fast.
 - Finished timer sessions are logged automatically; tap a day to add details, or use **+ Log session** with the editor's date and time fields to backfill any past date
-- Times default to 24-hour format; the header toggle switches to 12-hour (AM/PM)
+- Times are shown as 24-hour; the editor uses your device's native time picker, whose display follows the locale
 - Calendar tinting by daily average ease plus a trend chart with 0–5 score labels and an adjustable From/To date range (last 90 days by default)
 - Backup export includes the library, routine, and session history; import can merge or replace history
 - Optional audio chime and Screen Wake Lock while running
@@ -29,7 +29,7 @@ Live page: https://suzumi-nagata.github.io/dilation-timer/
 
 The history panel's **Export backup** button downloads
 `dilation-timer-backup-YYYY-MM-DD.json`, containing the dilator library, routine, mute
-preference, 12/24-hour time preference, notes page size, and every session. **Import backup**
+preference, notes page size, and every session. **Import backup**
 also accepts old config-only files. When a backup contains sessions, you can merge it into the current history
 (for the same session, the most recently edited version wins) or replace the current history.
 The library, routine, and preferences in the backup can be imported, or left untouched when
