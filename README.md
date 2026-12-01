@@ -12,7 +12,7 @@ Live page: https://suzumi-nagata.github.io/dilation-timer/
 - Press `Space` or use Start/Pause; tap the clock to edit the remaining time (`N` for next size, `R` to reset size)
 - Session history calendar with multiple sessions per day, optional 0–5 ease scores, session times, notes, and the dilators used
 - Clicking any day opens the same session list, ordered early to late, with an add-session button
-- Separate **Calendar** and **Notes** tabs: browse progress or read every note with its date, time, and score
+- Separate **Calendar** and **Notes** tabs: browse progress or read every note with its date, time, and score. Notes loads 30 at a time with a **Load more** button, so a large history stays fast.
 - Finished timer sessions are logged automatically; tap a day to add details, or use **+ Log session** with the editor's date and time fields to backfill any past date
 - Times default to 24-hour format; the header toggle switches to 12-hour (AM/PM)
 - Calendar tinting by daily average ease plus a trend chart with an adjustable From/To date range (last 90 days by default)

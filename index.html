@@ -882,6 +882,14 @@
     list-style: none;
   }
 
+  .notes-more {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
   .note-row {
     width: 100%;
     display: flex;
@@ -1494,6 +1502,10 @@
           <span class="trend-stats" id="historyNotesViewCount"></span>
         </div>
         <ul class="notes-feed-list" id="historyNotesList"></ul>
+        <div class="notes-more" id="historyNotesMore" hidden>
+          <span class="trend-stats" id="historyNotesMoreText"></span>
+          <button type="button" class="btn btn-sm" id="historyNotesLoadMore">Load more</button>
+        </div>
       </div>
 
       <div class="history-footer">
@@ -2691,6 +2703,9 @@
   const historyNotesViewEl = document.getElementById("historyNotesView");
   const historyNotesViewCountEl = document.getElementById("historyNotesViewCount");
   const historyNotesListEl = document.getElementById("historyNotesList");
+  const historyNotesMoreEl = document.getElementById("historyNotesMore");
+  const historyNotesMoreTextEl = document.getElementById("historyNotesMoreText");
+  const historyNotesLoadMoreEl = document.getElementById("historyNotesLoadMore");
   const historyDialogEl = document.getElementById("historyDialog");
   const historyDialogTitleEl = document.getElementById("historyDialogTitle");
   const historyBackBtn = document.getElementById("historyBack");
@@ -2737,6 +2752,8 @@
   let historyResizeRaf = 0;
   let historyTab = "calendar";
   let lastHistoryChartWidth = 640;
+  const NOTES_PAGE_SIZE = 30;
+  let notesShown = NOTES_PAGE_SIZE;
   const initialTrendRange = defaultTrendRange();
   let historyTrendFrom = initialTrendRange.from;
   let historyTrendTo = initialTrendRange.to;
@@ -3062,11 +3079,12 @@
     historyMonth = { year: date.getFullYear(), month: date.getMonth() };
   }
 
-  function renderHistory() {
+  function renderHistory(options) {
+    const opts = options || {};
     renderHistoryCalendar();
     renderHistoryLegend();
     renderHistorySummary();
-    renderHistoryChart();
+    if (opts.chart !== false) renderHistoryChart();
     renderHistoryNotesView();
   }
 
@@ -3195,6 +3213,7 @@
   }
 
   function renderHistoryChart() {
+    if (historyTab !== "calendar") return;
     syncTrendRangeInputs();
     const startKey = historyTrendFrom;
     const endKey = historyTrendTo;
@@ -3273,35 +3292,45 @@
       ? rolling.map(point => `${xOf(point.key).toFixed(1)},${yOf(point.avg).toFixed(1)}`).join(" ")
       : "";
 
-    const dots = points.map(point => {
-      const x = xOf(point.key).toFixed(1);
-      const y = yOf(point.avg).toFixed(1);
-      const bucket = Math.max(0, Math.min(5, Math.round(point.avg)));
-      const tip = `${formatFeedDate(point.key)}: avg ease ${formatAvg(point.avg)} (${point.rated} rated session${point.rated === 1 ? "" : "s"}${point.sessions > point.rated ? ` of ${point.sessions}` : ""})`;
-      return `<circle cx="${x}" cy="${y}" r="4.2" style="fill:var(--score-${bucket})" stroke="var(--bg-card)" stroke-width="1.4"><title>${esc(tip)}</title></circle>`;
-    }).join("");
+    const dotStep = Math.max(1, Math.ceil(points.length / 400));
+    const dots = points
+      .filter((point, index) => index % dotStep === 0 || index === points.length - 1)
+      .map(point => {
+        const x = xOf(point.key).toFixed(1);
+        const y = yOf(point.avg).toFixed(1);
+        const bucket = Math.max(0, Math.min(5, Math.round(point.avg)));
+        const tip = `${formatFeedDate(point.key)}: avg ease ${formatAvg(point.avg)} (${point.rated} rated session${point.rated === 1 ? "" : "s"}${point.sessions > point.rated ? ` of ${point.sessions}` : ""})`;
+        return `<circle cx="${x}" cy="${y}" r="4.2" style="fill:var(--score-${bucket})" stroke="var(--bg-card)" stroke-width="1.4"><title>${esc(tip)}</title></circle>`;
+      }).join("");
 
     const aria = `Ease trend from ${formatFeedDate(startKey)} to ${formatFeedDate(endKey)}: ${points.length} scored days, average ${formatAvg(overall)} out of 5`;
     historyTrendChartEl.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${esc(aria)}">${grid}${points.length > 1 ? `<polyline points="${linePoints}" fill="none" stroke="var(--text-dim)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" opacity="0.55" />` : ""}${rollingPoints ? `<polyline points="${rollingPoints}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round" opacity="0.9" />` : ""}${dots}</svg>`;
   }
 
   function renderHistoryNotesView() {
-    const notes = historySessions
-      .filter(session => session.notes && session.notes.trim())
-      .sort((a, b) =>
-        b.date.localeCompare(a.date) ||
-        String(b.time || "").localeCompare(String(a.time || "")) ||
-        timeValue(b.updatedAt) - timeValue(a.updatedAt)
-      );
+    const notes = historySessions.filter(session => session.notes && session.notes.trim());
     const count = notes.length;
     historyNotesTabCountEl.textContent = count ? String(count) : "";
     historyNotesTabCountEl.hidden = !count;
     historyNotesViewCountEl.textContent = count ? `${count} note${count === 1 ? "" : "s"}` : "";
+    if (historyTab !== "notes") return;
     if (!count) {
       historyNotesListEl.innerHTML = '<li class="notes-empty">Notes you add to a session will appear here.</li>';
+      historyNotesMoreEl.hidden = true;
       return;
     }
-    historyNotesListEl.innerHTML = notes.map(noteRowHtml).join("");
+    notes.sort((a, b) =>
+      b.date.localeCompare(a.date) ||
+      String(b.time || "").localeCompare(String(a.time || "")) ||
+      timeValue(b.updatedAt) - timeValue(a.updatedAt)
+    );
+    const shown = notes.slice(0, notesShown);
+    historyNotesListEl.innerHTML = shown.map(noteRowHtml).join("");
+    const hasMore = count > shown.length;
+    historyNotesMoreEl.hidden = !hasMore;
+    if (hasMore) {
+      historyNotesMoreTextEl.textContent = `Showing ${shown.length} of ${count} notes`;
+    }
   }
 
   function noteRowHtml(session) {
@@ -3698,7 +3727,7 @@
     const now = new Date();
     if (now.getFullYear() === year && now.getMonth() === month) historyFocusKey = todayKey();
     else historyFocusKey = null;
-    renderHistory();
+    renderHistory({ chart: false });
   }
 
   function autoLogCompletedSession(completedAtMs) {
@@ -3761,7 +3790,8 @@
     historyTabNotesEl.setAttribute("aria-selected", notesActive ? "true" : "false");
     historyTabCalendarEl.tabIndex = notesActive ? -1 : 0;
     historyTabNotesEl.tabIndex = notesActive ? 0 : -1;
-    if (!notesActive) renderHistoryChart();
+    if (notesActive) renderHistoryNotesView();
+    else renderHistoryChart();
   }
 
   function syncTrendRangeInputs() {
@@ -3825,7 +3855,7 @@
     const key = todayKey();
     setHistoryMonthFor(key);
     historyFocusKey = key;
-    renderHistory();
+    renderHistory({ chart: false });
     const target = historyCalendarBodyEl.querySelector(`.cal-day[data-history-date="${key}"]`);
     if (target) target.focus({ preventScroll: true });
   });
@@ -3922,6 +3952,10 @@
     const row = e.target.closest("[data-history-session]");
     if (!row) return;
     openHistoryEditor(row.dataset.historyDate, row.dataset.historySession, "close");
+  });
+  historyNotesLoadMoreEl.addEventListener("click", () => {
+    notesShown += NOTES_PAGE_SIZE;
+    renderHistoryNotesView();
   });
   historyFormEl.addEventListener("submit", (e) => {
     e.preventDefault();
