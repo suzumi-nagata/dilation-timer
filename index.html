@@ -1230,7 +1230,10 @@
           dilationTimer = setInterval(tick, 200);
           acquireWakeLock();
           renderUi("Running.");
-          coachNextAt = dilationCoachOn ? Date.now() + coachDelay() : 0;
+          if (dilationCoachOn) {
+            showCoachLine();
+            coachNextAt = Date.now() + coachDelay();
+          }
         } else {
           completeCurrentStage(true);
         }
