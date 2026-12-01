@@ -616,6 +616,53 @@
 
   #btnLogSession { white-space: nowrap; flex-shrink: 0; }
 
+  .history-tabs {
+    display: flex;
+    gap: 2px;
+    margin: 0 0 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .history-tab {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: -1px;
+    padding: 7px 11px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .history-tab:hover { color: var(--text); }
+  .history-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+
+  .history-tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--bg-hover);
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 800;
+  }
+
+  .history-tab[aria-selected="true"] .history-tab-count {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--text);
+  }
+
   .history-month-nav {
     display: flex;
     align-items: center;
@@ -784,6 +831,33 @@
 
   .trend-head h3 { margin: 0; font-size: 13px; font-family: var(--font-heading); }
   .trend-stats { font-size: 11px; color: var(--text-muted); }
+
+  .trend-range {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px 7px;
+    margin: 0 0 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .trend-date-input {
+    min-height: 32px;
+    padding: 5px 7px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11.5px;
+    color-scheme: dark;
+    outline: none;
+  }
+
+  .trend-date-input:focus { border-color: var(--accent); }
+  [data-theme="light"] .trend-date-input { color-scheme: light; }
+  .trend-range .btn { margin-left: auto; }
   .trend-chart svg { display: block; width: 100%; height: auto; }
   .trend-dates {
     display: flex;
@@ -797,12 +871,7 @@
   .trend-empty { padding: 14px 4px; text-align: center; font-size: 12px; color: var(--text-muted); }
   .trend-caption { margin-top: 5px; font-size: 10.5px; color: var(--text-dim); }
 
-  .history-notes-feed {
-    max-width: 640px;
-    margin: 14px auto 0;
-    padding-top: 12px;
-    border-top: 1px solid var(--border);
-  }
+  #historyNotesView { max-width: 640px; margin: 0 auto; }
 
   .notes-feed-list {
     display: flex;
@@ -829,6 +898,15 @@
   }
 
   .note-row:hover { border-color: var(--accent); background: var(--bg-hover); }
+
+  .note-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .note-edit-hint { flex-shrink: 0; font-size: 11px; color: var(--text-dim); }
 
   .note-meta {
     display: flex;
@@ -859,13 +937,11 @@
   }
 
   .note-text {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
     font-size: 12px;
     line-height: 1.45;
     color: var(--text-muted);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   .day-empty,
@@ -1062,12 +1138,56 @@
 
   .history-date-time {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px;
   }
 
-  .history-date-time > div { min-width: 0; }
+  .history-date-time > div,
+  .history-date-time > .time-fieldset { min-width: 0; }
   .history-date-time .field-label { margin-top: 0; }
+
+  .time-fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .time-fieldset .field-label { margin-top: 0; padding: 0; }
+  .time-control { display: flex; align-items: center; gap: 3px; min-height: 44px; }
+
+  .time-part {
+    width: 2.3em;
+    min-height: 44px;
+    padding: 8px 2px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-card);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    text-align: center;
+    outline: none;
+  }
+
+  .time-part:focus { border-color: var(--accent); }
+  .time-colon { font-family: var(--mono); font-weight: 700; color: var(--text-muted); }
+
+  .time-period {
+    min-height: 44px;
+    padding: 8px 5px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-card);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    outline: none;
+  }
+
+  .time-period:focus { border-color: var(--accent); }
 
   .score-options { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
   .score-option { position: relative; }
@@ -1262,6 +1382,7 @@
       <button class="btn btn-sm" id="btnDilationAlerts" title="Toggle completion notifications">📲 Alerts off</button>
       <button class="btn btn-sm" id="btnDilationMute">🔔 Chime on</button>
       <button class="btn btn-sm" id="btnDilationCoach" title="Toggle motivational messages">💬 Messages on</button>
+      <button class="btn btn-sm" id="btnTimeFormat" title="Toggle 12/24-hour time display">🕐 24h</button>
       <button class="btn btn-sm" id="btnTheme" title="Toggle light/dark theme">◐</button>
     </div>
   </div>
@@ -1324,6 +1445,12 @@
         <button type="button" class="btn btn-sm btn-primary" id="btnLogSession">+ Log session</button>
       </div>
 
+      <div class="history-tabs" id="historyTabs" role="tablist" aria-label="History views">
+        <button type="button" class="history-tab" id="historyTabCalendar" role="tab" aria-selected="true" aria-controls="historyCalendarView">Calendar</button>
+        <button type="button" class="history-tab" id="historyTabNotes" role="tab" aria-selected="false" aria-controls="historyNotesView" tabindex="-1">Notes<span class="history-tab-count" id="historyNotesTabCount" hidden></span></button>
+      </div>
+
+      <div id="historyCalendarView" role="tabpanel" aria-labelledby="historyTabCalendar">
       <div class="history-monthbar">
         <div class="history-month-nav">
           <button type="button" class="icon-btn" id="historyPrevMonth" aria-label="Previous month">‹</button>
@@ -1348,18 +1475,26 @@
           <h3>Ease over time</h3>
           <span class="trend-stats" id="historyTrendStats"></span>
         </div>
+        <div class="trend-range">
+          <label for="historyTrendFrom">From</label>
+          <input type="date" id="historyTrendFrom" class="trend-date-input" />
+          <label for="historyTrendTo">To</label>
+          <input type="date" id="historyTrendTo" class="trend-date-input" />
+          <button type="button" class="btn btn-sm" id="historyTrendReset">Last 90 days</button>
+        </div>
         <div class="trend-chart" id="historyTrendChart"></div>
         <div class="trend-dates" id="historyTrendDates"></div>
-        <div class="trend-caption">Daily average (0 hard – 5 easy); dashed line = last 7 scored days. Showing the last 90 days.</div>
+        <div class="trend-caption">Daily average (0 hard – 5 easy); dashed line = last 7 scored days. Pick a date range above.</div>
       </figure>
+      </div>
 
-      <section class="history-notes-feed" id="historyNotesFeed">
+      <div id="historyNotesView" role="tabpanel" aria-labelledby="historyTabNotes" hidden>
         <div class="trend-head">
-          <h3>Recent notes</h3>
-          <span class="trend-stats" id="historyNotesFeedCount"></span>
+          <h3>All notes</h3>
+          <span class="trend-stats" id="historyNotesViewCount"></span>
         </div>
-        <ul class="notes-feed-list" id="historyNotesFeedList"></ul>
-      </section>
+        <ul class="notes-feed-list" id="historyNotesList"></ul>
+      </div>
 
       <div class="history-footer">
         <button type="button" class="btn btn-sm" id="btnDilationExport" title="Download library, routine, and session history as JSON">⬇ Export backup</button>
@@ -1406,10 +1541,18 @@
               <label class="field-label" for="historyDate">Date</label>
               <input type="date" id="historyDate" class="history-date-input" />
             </div>
-            <div>
-              <label class="field-label" for="historyTime">Time</label>
-              <input type="time" id="historyTime" class="history-date-input" step="60" />
-            </div>
+            <fieldset class="time-fieldset">
+              <legend class="field-label">Time</legend>
+              <div class="time-control">
+                <input type="text" id="historyTimeHour" class="time-part" inputmode="numeric" maxlength="2" aria-label="Hour" autocomplete="off" />
+                <span class="time-colon" aria-hidden="true">:</span>
+                <input type="text" id="historyTimeMinute" class="time-part" inputmode="numeric" maxlength="2" aria-label="Minute" autocomplete="off" />
+                <select id="historyTimePeriod" class="time-period" aria-label="AM or PM">
+                  <option value="AM">AM</option>
+                  <option value="PM">PM</option>
+                </select>
+              </div>
+            </fieldset>
           </div>
           <div class="field-label">How easy was it?</div>
           <fieldset id="historyScoreFieldset" style="border:0;padding:0;margin:0;">
@@ -1452,7 +1595,7 @@
       <div class="import-summary" id="importSummary"></div>
       <label class="import-check" id="importConfigRow">
         <input type="checkbox" id="importIncludeConfig" checked />
-        <span>Also import library and routine (replaces the current setup and resets the timer).</span>
+        <span>Also import library, routine, and preferences (replaces the current setup and resets the timer).</span>
       </label>
       <div class="import-note">Merging keeps your sessions and adds the backup's. For the same session, the most recently edited version wins. Replacing discards your current history.</div>
     </div>
@@ -1475,6 +1618,7 @@
   const MUTE_KEY = "dilation-timer-muted";
   const COACH_KEY = "dilation-timer-coach";
   const ALERTS_KEY = "dilation-timer-alerts";
+  const TIME_FORMAT_KEY = "dilation-timer-time-format";
   const SESSION_KEY = "dilation-timer-session-v1";
   const HISTORY_KEY = "dilation-timer-history-v1";
   const HISTORY_MAX_SESSIONS = 10000;
@@ -1663,6 +1807,15 @@
         renderHistoryDay(dialogState.date);
       }
     }
+    if (e.key === null || e.key === TIME_FORMAT_KEY) {
+      timeFormat = safeStorageGet(TIME_FORMAT_KEY) === "12" ? "12" : "24";
+      updateTimeFormatButton();
+      renderHistory();
+      const dlg = document.getElementById("historyDialog");
+      if (dlg && dlg.open && dialogState && dialogState.view === "day") {
+        renderHistoryDay(dialogState.date);
+      }
+    }
   });
   // Match the blog: follow the OS only while no explicit choice is saved.
   function onSystemThemeChange() {
@@ -1700,6 +1853,7 @@
   }
 
   let dilationMuted = safeStorageGet(MUTE_KEY) === "1";
+  let timeFormat = safeStorageGet(TIME_FORMAT_KEY) === "12" ? "12" : "24";
   let dilationCoachOn = safeStorageGet(COACH_KEY) !== "0";
   let coachMessages = DEFAULT_COACH_MESSAGES;
   let coachNextAt = 0;
@@ -2208,6 +2362,7 @@
     document.getElementById("btnDilationAlerts").textContent = alertsActive() ? "📲 Alerts on" : "📲 Alerts off";
     document.getElementById("btnDilationMute").textContent = dilationMuted ? "🔇 Muted" : "🔔 Chime on";
     document.getElementById("btnDilationCoach").textContent = dilationCoachOn ? "💬 Messages on" : "🔕 Messages off";
+    updateTimeFormatButton();
     if (statusMsg !== null) {
       document.getElementById("dilationStatusText").textContent = statusMsg;
     }
@@ -2525,8 +2680,17 @@
   const historyTrendStatsEl = document.getElementById("historyTrendStats");
   const historyTrendChartEl = document.getElementById("historyTrendChart");
   const historyTrendDatesEl = document.getElementById("historyTrendDates");
-  const historyNotesFeedCountEl = document.getElementById("historyNotesFeedCount");
-  const historyNotesFeedListEl = document.getElementById("historyNotesFeedList");
+  const historyTrendFromEl = document.getElementById("historyTrendFrom");
+  const historyTrendToEl = document.getElementById("historyTrendTo");
+  const historyTrendResetEl = document.getElementById("historyTrendReset");
+  const historyTabsEl = document.getElementById("historyTabs");
+  const historyTabCalendarEl = document.getElementById("historyTabCalendar");
+  const historyTabNotesEl = document.getElementById("historyTabNotes");
+  const historyNotesTabCountEl = document.getElementById("historyNotesTabCount");
+  const historyCalendarViewEl = document.getElementById("historyCalendarView");
+  const historyNotesViewEl = document.getElementById("historyNotesView");
+  const historyNotesViewCountEl = document.getElementById("historyNotesViewCount");
+  const historyNotesListEl = document.getElementById("historyNotesList");
   const historyDialogEl = document.getElementById("historyDialog");
   const historyDialogTitleEl = document.getElementById("historyDialogTitle");
   const historyBackBtn = document.getElementById("historyBack");
@@ -2538,7 +2702,9 @@
   const historyEditorViewEl = document.getElementById("historyEditorView");
   const historyFormEl = document.getElementById("historySessionForm");
   const historyDateEl = document.getElementById("historyDate");
-  const historyTimeEl = document.getElementById("historyTime");
+  const historyTimeHourEl = document.getElementById("historyTimeHour");
+  const historyTimeMinuteEl = document.getElementById("historyTimeMinute");
+  const historyTimePeriodEl = document.getElementById("historyTimePeriod");
   const historyScoreOptionsEl = document.getElementById("historyScoreOptions");
   const historyScoreCaptionEl = document.getElementById("historyScoreCaption");
   const historySizeOptionsEl = document.getElementById("historySizeOptions");
@@ -2569,6 +2735,11 @@
   let editorChips = [];
   let pendingImport = null;
   let historyResizeRaf = 0;
+  let historyTab = "calendar";
+  let lastHistoryChartWidth = 640;
+  const initialTrendRange = defaultTrendRange();
+  let historyTrendFrom = initialTrendRange.from;
+  let historyTrendTo = initialTrendRange.to;
 
   function pad2(n) {
     return String(n).padStart(2, "0");
@@ -2580,6 +2751,14 @@
 
   function todayKey() {
     return dateKeyOf(new Date());
+  }
+
+  function defaultTrendRange() {
+    const now = new Date();
+    return {
+      from: dateKeyOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 89, 12)),
+      to: dateKeyOf(now)
+    };
   }
 
   function parseDateKey(key) {
@@ -2662,23 +2841,20 @@
     return fallbackDate ? localTimeKey(fallbackDate) : "12:00";
   }
 
-  function timeInputToKey(value) {
-    const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(value || "").trim());
-    if (!match) return "";
-    const hours = Number(match[1]);
-    const minutes = Number(match[2]);
-    if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return "";
-    return `${pad2(hours)}:${pad2(minutes)}`;
-  }
-
   function formatSessionTime(value) {
     if (!isValidTimeKey(value)) return String(value || "");
+    if (timeFormat !== "12") return value;
     const [hours, minutes] = value.split(":").map(Number);
     const date = new Date(2000, 0, 1, hours, minutes, 0, 0);
     try {
-      return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);
+      return new Intl.DateTimeFormat(undefined, {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true
+      }).format(date);
     } catch (_) {
-      return value;
+      const hour12 = hours % 12 || 12;
+      return `${hour12}:${pad2(minutes)} ${hours >= 12 ? "PM" : "AM"}`;
     }
   }
 
@@ -2891,7 +3067,7 @@
     renderHistoryLegend();
     renderHistorySummary();
     renderHistoryChart();
-    renderHistoryNotesFeed();
+    renderHistoryNotesView();
   }
 
   function renderHistoryCalendar() {
@@ -3019,10 +3195,10 @@
   }
 
   function renderHistoryChart() {
-    const endKey = todayKey();
-    const today = parseDateKey(endKey) || new Date();
-    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 89, 12);
-    const startKey = dateKeyOf(start);
+    syncTrendRangeInputs();
+    const startKey = historyTrendFrom;
+    const endKey = historyTrendTo;
+    if (!parseDateKey(startKey) || !parseDateKey(endKey)) return;
     const byDate = groupSessionsByDate();
     const points = [];
 
@@ -3040,13 +3216,14 @@
     }
     points.sort((a, b) => a.key.localeCompare(b.key));
 
+    historyTrendDatesEl.innerHTML = `<span>${esc(formatFeedDate(startKey))}</span><span>${esc(formatFeedDate(endKey))}</span>`;
+
     if (!points.length) {
       const anyScored = historySessions.some(session => session.score != null);
       historyTrendStatsEl.textContent = anyScored
-        ? "No scored sessions in the last 90 days"
+        ? "No scored sessions in this range"
         : "No scored sessions yet";
-      historyTrendChartEl.innerHTML = `<div class="trend-empty">${anyScored ? "No scored sessions in the last 90 days." : "Rate a session to see your progress here."}</div>`;
-      historyTrendDatesEl.innerHTML = "";
+      historyTrendChartEl.innerHTML = `<div class="trend-empty">${anyScored ? "No scored sessions in this range." : "Rate a session to see your progress here."}</div>`;
       return;
     }
 
@@ -3056,7 +3233,9 @@
     historyTrendStatsEl.textContent =
       `${points.length} scored day${points.length === 1 ? "" : "s"} · avg ease ${formatAvg(overall)}`;
 
-    const width = Math.max(240, Math.round(historyTrendChartEl.clientWidth || 320));
+    const measuredWidth = historyTrendChartEl.clientWidth;
+    if (measuredWidth > 0) lastHistoryChartWidth = measuredWidth;
+    const width = Math.max(240, Math.round(measuredWidth || lastHistoryChartWidth || 320));
     const height = 140;
     const padX = 8;
     const padY = 8;
@@ -3065,7 +3244,10 @@
     const startOrdinal = dateOrdinal(startKey);
     const endOrdinal = dateOrdinal(endKey);
     const span = Math.max(1, endOrdinal - startOrdinal);
-    const xOf = key => padX + ((dateOrdinal(key) - startOrdinal) / span) * plotWidth;
+    const xOf = key => {
+      if (startOrdinal === endOrdinal) return padX + plotWidth / 2;
+      return padX + ((dateOrdinal(key) - startOrdinal) / span) * plotWidth;
+    };
     const yOf = value => padY + (1 - value / 5) * plotHeight;
 
     let grid = "";
@@ -3075,8 +3257,8 @@
     }
 
     const rolling = [];
-    let running = 0;
     const windowValues = [];
+    let running = 0;
     for (const point of points) {
       windowValues.push(point.avg);
       running += point.avg;
@@ -3095,16 +3277,15 @@
       const x = xOf(point.key).toFixed(1);
       const y = yOf(point.avg).toFixed(1);
       const bucket = Math.max(0, Math.min(5, Math.round(point.avg)));
-      const tip = `${formatShortDate(point.key)}: avg ease ${formatAvg(point.avg)} (${point.rated} rated session${point.rated === 1 ? "" : "s"}${point.sessions > point.rated ? ` of ${point.sessions}` : ""})`;
+      const tip = `${formatFeedDate(point.key)}: avg ease ${formatAvg(point.avg)} (${point.rated} rated session${point.rated === 1 ? "" : "s"}${point.sessions > point.rated ? ` of ${point.sessions}` : ""})`;
       return `<circle cx="${x}" cy="${y}" r="4.2" style="fill:var(--score-${bucket})" stroke="var(--bg-card)" stroke-width="1.4"><title>${esc(tip)}</title></circle>`;
     }).join("");
 
-    const aria = `Ease trend: ${points.length} scored days in the last 90 days, average ${formatAvg(overall)} out of 5`;
+    const aria = `Ease trend from ${formatFeedDate(startKey)} to ${formatFeedDate(endKey)}: ${points.length} scored days, average ${formatAvg(overall)} out of 5`;
     historyTrendChartEl.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${esc(aria)}">${grid}${points.length > 1 ? `<polyline points="${linePoints}" fill="none" stroke="var(--text-dim)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" opacity="0.55" />` : ""}${rollingPoints ? `<polyline points="${rollingPoints}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round" opacity="0.9" />` : ""}${dots}</svg>`;
-    historyTrendDatesEl.innerHTML = `<span>${esc(formatShortDate(startKey))}</span><span>${esc(formatShortDate(endKey))}</span>`;
   }
 
-  function renderHistoryNotesFeed() {
+  function renderHistoryNotesView() {
     const notes = historySessions
       .filter(session => session.notes && session.notes.trim())
       .sort((a, b) =>
@@ -3112,30 +3293,38 @@
         String(b.time || "").localeCompare(String(a.time || "")) ||
         timeValue(b.updatedAt) - timeValue(a.updatedAt)
       );
-    const limit = 8;
-    const shown = notes.slice(0, limit);
-    historyNotesFeedCountEl.textContent = !notes.length
-      ? ""
-      : (notes.length > limit
-        ? `Latest ${limit} of ${notes.length} notes`
-        : `${notes.length} note${notes.length === 1 ? "" : "s"}`);
-    if (!shown.length) {
-      historyNotesFeedListEl.innerHTML = '<li class="notes-empty">Notes you add to a session will appear here.</li>';
+    const count = notes.length;
+    historyNotesTabCountEl.textContent = count ? String(count) : "";
+    historyNotesTabCountEl.hidden = !count;
+    historyNotesViewCountEl.textContent = count ? `${count} note${count === 1 ? "" : "s"}` : "";
+    if (!count) {
+      historyNotesListEl.innerHTML = '<li class="notes-empty">Notes you add to a session will appear here.</li>';
       return;
     }
-    historyNotesFeedListEl.innerHTML = shown.map(session => {
-      const easeColor = session.score == null ? "var(--text-dim)" : `var(--score-${session.score})`;
-      const scoreText = session.score == null ? "–" : String(session.score);
-      return `<li><button type="button" class="note-row" data-history-session="${esc(session.id)}" data-history-date="${esc(session.date)}" style="--ease-color:${easeColor}">
+    historyNotesListEl.innerHTML = notes.map(noteRowHtml).join("");
+  }
+
+  function noteRowHtml(session) {
+    const easeColor = session.score == null ? "var(--text-dim)" : `var(--score-${session.score})`;
+    const scoreText = session.score == null ? "–" : String(session.score);
+    const sizes = session.sizes.length
+      ? `<span class="session-sizes">${session.sizes.map(size =>
+          `<span class="session-size"><i class="dot" style="background:${esc(safeColor(size.color, "var(--text-dim)"))}"></i>${esc(size.name)}</span>`
+        ).join("")}</span>`
+      : "";
+    return `<li><button type="button" class="note-row" data-history-session="${esc(session.id)}" data-history-date="${esc(session.date)}" style="--ease-color:${easeColor}">
+      <span class="note-top">
         <span class="note-meta">
           <span class="note-date">${esc(formatFeedDate(session.date))}</span>
           <span class="note-time">${esc(formatSessionTime(session.time))}</span>
           <span class="note-score" aria-hidden="true">${scoreText}</span>
           <span class="sr-only">${esc(scoreLabel(session.score))}</span>
         </span>
-        <span class="note-text">${esc(session.notes)}</span>
-      </button></li>`;
-    }).join("");
+        <span class="note-edit-hint" aria-hidden="true">Edit</span>
+      </span>
+      <span class="note-text">${esc(session.notes)}</span>
+      ${sizes}
+    </button></li>`;
   }
 
   function updateScoreCaption() {
@@ -3145,6 +3334,46 @@
 
   function updateNotesCount() {
     historyNotesCountEl.textContent = `${historyNotesEl.value.length} / ${HISTORY_MAX_NOTES}`;
+  }
+
+  function renderTimeEditor() {
+    const format = (dialogState && dialogState.timeFormat) || timeFormat;
+    const key = isValidTimeKey(dialogState.draft.time)
+      ? dialogState.draft.time
+      : localTimeKey(new Date());
+    const [hours24, minutes] = key.split(":").map(Number);
+    const use12 = format === "12";
+    let hours = hours24;
+    if (use12) hours = hours24 % 12 || 12;
+    historyTimeHourEl.value = use12 ? String(hours) : pad2(hours);
+    historyTimeMinuteEl.value = pad2(minutes);
+    historyTimePeriodEl.value = hours24 >= 12 ? "PM" : "AM";
+    historyTimePeriodEl.hidden = !use12;
+  }
+
+  function readTimeEditor() {
+    if (!dialogState) return "";
+    const format = dialogState.timeFormat || timeFormat;
+    const hourDigits = historyTimeHourEl.value.replace(/\D/g, "").slice(0, 2);
+    const minuteDigits = historyTimeMinuteEl.value.replace(/\D/g, "").slice(0, 2);
+    if (!hourDigits || !minuteDigits) return "";
+    const minute = Number(minuteDigits);
+    if (minute > 59) return "";
+    let hours = Number(hourDigits);
+    if (format === "12") {
+      if (hours < 1 || hours > 12) return "";
+      hours = (hours % 12) + (historyTimePeriodEl.value === "PM" ? 12 : 0);
+    } else if (hours > 23) {
+      return "";
+    }
+    return `${pad2(hours)}:${pad2(minute)}`;
+  }
+
+  function syncTimeDraftFromEditor() {
+    if (!dialogState || dialogState.view !== "editor") return;
+    const key = readTimeEditor();
+    if (key) dialogState.draft.time = key;
+    dialogState.dirty = true;
   }
 
   function libraryMatchesSnapshot(libraryItem, snapshot) {
@@ -3282,7 +3511,7 @@
     const today = todayKey();
     historyDateEl.value = draft.date;
     historyDateEl.max = draft.date > today ? "" : today;
-    historyTimeEl.value = isValidTimeKey(draft.time) ? draft.time : localTimeKey(new Date());
+    renderTimeEditor();
     const scoreOptions = [
       `<label class="score-option score-none"><input type="radio" name="historyScore" value="" aria-label="No score"${draft.score == null ? " checked" : ""} /><span>No score</span></label>`
     ];
@@ -3350,6 +3579,7 @@
       sessionId: existing ? existing.id : null,
       draft: existing ? draftFromSession(existing) : newDraft(dateKey),
       dirty: false,
+      timeFormat: timeFormat,
       returnView: returnView || "close"
     };
     renderHistoryEditor();
@@ -3397,12 +3627,13 @@
       historyDateEl.focus();
       return;
     }
-    const timeKey = timeInputToKey(historyTimeEl.value);
+    const timeKey = readTimeEditor();
     if (!timeKey) {
       showToast("Choose a valid time");
-      historyTimeEl.focus();
+      historyTimeHourEl.focus();
       return;
     }
+    draft.time = timeKey;
     const existingIndex = historySessions.findIndex(session => session.id === draft.id);
     const existing = existingIndex >= 0 ? historySessions[existingIndex] : null;
     if (dateKey > todayKey() && (!existing || existing.date <= todayKey())) {
@@ -3516,7 +3747,78 @@
     );
   }
 
+  function updateTimeFormatButton() {
+    const button = document.getElementById("btnTimeFormat");
+    if (button) button.textContent = timeFormat === "12" ? "🕐 12h" : "🕐 24h";
+  }
+
+  function setHistoryTab(tab) {
+    historyTab = tab === "notes" ? "notes" : "calendar";
+    const notesActive = historyTab === "notes";
+    historyCalendarViewEl.hidden = notesActive;
+    historyNotesViewEl.hidden = !notesActive;
+    historyTabCalendarEl.setAttribute("aria-selected", notesActive ? "false" : "true");
+    historyTabNotesEl.setAttribute("aria-selected", notesActive ? "true" : "false");
+    historyTabCalendarEl.tabIndex = notesActive ? -1 : 0;
+    historyTabNotesEl.tabIndex = notesActive ? 0 : -1;
+    if (!notesActive) renderHistoryChart();
+  }
+
+  function syncTrendRangeInputs() {
+    historyTrendFromEl.value = historyTrendFrom;
+    historyTrendToEl.value = historyTrendTo;
+    historyTrendFromEl.max = historyTrendTo;
+    historyTrendToEl.max = todayKey();
+    historyTrendToEl.min = historyTrendFrom;
+  }
+
+  function commitTrendRange() {
+    let from = historyTrendFromEl.value;
+    let to = historyTrendToEl.value;
+    if (!parseDateKey(from) || !parseDateKey(to)) {
+      syncTrendRangeInputs();
+      return;
+    }
+    const today = todayKey();
+    if (to > today) to = today;
+    if (from > today) from = today;
+    if (from > to) {
+      const swap = from;
+      from = to;
+      to = swap;
+    }
+    historyTrendFrom = from;
+    historyTrendTo = to;
+    syncTrendRangeInputs();
+    renderHistoryChart();
+  }
+
   // History panel controls
+  document.getElementById("btnTimeFormat").addEventListener("click", () => {
+    timeFormat = timeFormat === "12" ? "24" : "12";
+    try { localStorage.setItem(TIME_FORMAT_KEY, timeFormat); } catch (_) {}
+    updateTimeFormatButton();
+    renderHistory();
+    showToast(timeFormat === "12" ? "Times shown as 12-hour (AM/PM)" : "Times shown as 24-hour");
+  });
+  historyTabCalendarEl.addEventListener("click", () => setHistoryTab("calendar"));
+  historyTabNotesEl.addEventListener("click", () => setHistoryTab("notes"));
+  historyTabsEl.addEventListener("keydown", (e) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const next = (e.key === "ArrowRight" || e.key === "End") ? "notes" : "calendar";
+    setHistoryTab(next);
+    (next === "notes" ? historyTabNotesEl : historyTabCalendarEl).focus();
+  });
+  historyTrendFromEl.addEventListener("change", commitTrendRange);
+  historyTrendToEl.addEventListener("change", commitTrendRange);
+  historyTrendResetEl.addEventListener("click", () => {
+    const range = defaultTrendRange();
+    historyTrendFrom = range.from;
+    historyTrendTo = range.to;
+    syncTrendRangeInputs();
+    renderHistoryChart();
+  });
   document.getElementById("historyPrevMonth").addEventListener("click", () => changeHistoryMonth(-1));
   document.getElementById("historyNextMonth").addEventListener("click", () => changeHistoryMonth(1));
   document.getElementById("historyToday").addEventListener("click", () => {
@@ -3616,7 +3918,7 @@
     if (!card || !dialogState) return;
     openHistoryEditor(dialogState.date, card.dataset.historySession, "day");
   });
-  historyNotesFeedListEl.addEventListener("click", (e) => {
+  historyNotesListEl.addEventListener("click", (e) => {
     const row = e.target.closest("[data-history-session]");
     if (!row) return;
     openHistoryEditor(row.dataset.historyDate, row.dataset.historySession, "close");
@@ -3634,11 +3936,6 @@
         historyDateEl.max = todayKey();
       }
       updateHistoryEditorTitle();
-      dialogState.dirty = true;
-      return;
-    }
-    if (e.target === historyTimeEl) {
-      draft.time = e.target.value;
       dialogState.dirty = true;
       return;
     }
@@ -3670,6 +3967,33 @@
       dialogState.dirty = true;
     }
   });
+  [historyTimeHourEl, historyTimeMinuteEl].forEach((input) => {
+    input.addEventListener("input", () => {
+      const digits = input.value.replace(/\D/g, "").slice(0, 2);
+      if (digits !== input.value) input.value = digits;
+      syncTimeDraftFromEditor();
+    });
+    input.addEventListener("blur", () => {
+      if (!input.value) {
+        syncTimeDraftFromEditor();
+        return;
+      }
+      const format = (dialogState && dialogState.timeFormat) || timeFormat;
+      let value = Number(input.value);
+      if (!Number.isFinite(value)) return;
+      if (input === historyTimeHourEl) {
+        const max = format === "12" ? 12 : 23;
+        const min = format === "12" ? 1 : 0;
+        value = Math.max(min, Math.min(max, value));
+        input.value = format === "12" ? String(value) : pad2(value);
+      } else {
+        value = Math.max(0, Math.min(59, value));
+        input.value = pad2(value);
+      }
+      syncTimeDraftFromEditor();
+    });
+  });
+  historyTimePeriodEl.addEventListener("change", syncTimeDraftFromEditor);
 
   window.addEventListener("resize", () => {
     if (historyResizeRaf) cancelAnimationFrame(historyResizeRaf);
@@ -3692,6 +4016,7 @@
       library: dilatorLibrary,
       routine: dilatorRoutine,
       muted: dilationMuted,
+      timeFormat: timeFormat,
       history: { version: 1, sessions }
     };
     const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" });
@@ -3732,7 +4057,8 @@
     return {
       library: nextLibrary,
       routine: nextRoutine,
-      muted: typeof data.muted === "boolean" ? data.muted : null
+      muted: typeof data.muted === "boolean" ? data.muted : null,
+      timeFormat: (data.timeFormat === "12" || data.timeFormat === "24") ? data.timeFormat : null
     };
   }
 
@@ -3772,6 +4098,11 @@
     if (config.muted !== null) {
       dilationMuted = config.muted;
       try { localStorage.setItem(MUTE_KEY, dilationMuted ? "1" : "0"); } catch (_) {}
+    }
+    if (config.timeFormat) {
+      timeFormat = config.timeFormat;
+      try { localStorage.setItem(TIME_FORMAT_KEY, timeFormat); } catch (_) {}
+      updateTimeFormatButton();
     }
     saveLibrary();
     saveRoutine();
@@ -3840,9 +4171,14 @@
     const lines = [];
     lines.push(`<strong>${esc(fileName || "Backup")}</strong>`);
     lines.push(`${sessions.length} session${sessions.length === 1 ? "" : "s"}${range ? ` (${esc(range)})` : ""}.`);
-    lines.push(parsed.config
-      ? `Includes a library of ${parsed.config.library.length} size${parsed.config.library.length === 1 ? "" : "s"} and a ${parsed.config.routine.length}-step routine.`
-      : "No valid library or routine settings in this file.");
+    if (parsed.config) {
+      lines.push(`Includes a library of ${parsed.config.library.length} size${parsed.config.library.length === 1 ? "" : "s"} and a ${parsed.config.routine.length}-step routine.`);
+      if (parsed.config.timeFormat) {
+        lines.push(`Time display preference: ${parsed.config.timeFormat}-hour.`);
+      }
+    } else {
+      lines.push("No valid library or routine settings in this file.");
+    }
     lines.push(`Merge preview: <strong>${added}</strong> new, <strong>${updated}</strong> updated, <strong>${kept}</strong> unchanged.`);
     if (parsed.dropped) {
       lines.push(`${parsed.dropped} invalid session${parsed.dropped === 1 ? "" : "s"} will be skipped.`);

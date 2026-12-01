@@ -12,9 +12,10 @@ Live page: https://suzumi-nagata.github.io/dilation-timer/
 - Press `Space` or use Start/Pause; tap the clock to edit the remaining time (`N` for next size, `R` to reset size)
 - Session history calendar with multiple sessions per day, optional 0–5 ease scores, session times, notes, and the dilators used
 - Clicking any day opens the same session list, ordered early to late, with an add-session button
+- Separate **Calendar** and **Notes** tabs: browse progress or read every note with its date, time, and score
 - Finished timer sessions are logged automatically; tap a day to add details, or use **+ Log session** with the editor's date and time fields to backfill any past date
-- A recent-notes list shows the latest notes and scores at a glance
-- Calendar tinting by daily average ease plus a 90-day trend chart
+- Times default to 24-hour format; the header toggle switches to 12-hour (AM/PM)
+- Calendar tinting by daily average ease plus a trend chart with an adjustable From/To date range (last 90 days by default)
 - Backup export includes the library, routine, and session history; import can merge or replace history
 - Optional audio chime and Screen Wake Lock while running
 - Optional motivational and breathing reminders at random intervals (editable in `support_messages.json`)
@@ -28,8 +29,8 @@ Live page: https://suzumi-nagata.github.io/dilation-timer/
 
 The history panel's **Export backup** button downloads
 `dilation-timer-backup-YYYY-MM-DD.json`, containing the dilator library, routine, mute
-preference, and every session. **Import backup** also accepts old config-only files. When a
-backup contains sessions, you can merge it into the current history (for the same session,
-the most recently edited version wins) or replace the current history. The library and
-routine in the backup can be imported, or left untouched when syncing history between
-devices with different setups.
+preference, 12/24-hour time preference, and every session. **Import backup** also accepts old
+config-only files. When a backup contains sessions, you can merge it into the current history
+(for the same session, the most recently edited version wins) or replace the current history.
+The library, routine, and preferences in the backup can be imported, or left untouched when
+syncing history between devices with different setups.
