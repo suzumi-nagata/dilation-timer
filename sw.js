@@ -1,24 +1,26 @@
-const CACHE_NAME = "dilation-timer-v6";
-const ASSETS = [
-  "./",
-  "./index.html",
+const CACHE_NAME = "dilation-timer-v7";
+
+// The shell must cache for the service worker to install; everything else is
+// best-effort so a flaky connection can't abort the update.
+const ESSENTIALS = [
+  "./manifest.webmanifest",
   "./support_messages.json",
   "./transition_phrases.json",
   "./finish_phrases.json",
-  "./manifest.webmanifest",
   "./favicon.ico",
-  "./favicon.png",
   "./favicon-16x16.png",
-  "./favicon-32x32.png",
-  "./apple-touch-icon.png",
-  "./android-chrome-192x192.png",
-  "./android-chrome-512x512.png"
+  "./favicon-32x32.png"
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.add("./index.html");
+    await Promise.all(
+      ESSENTIALS.map((url) => cache.add(url).catch(() => {}))
+    );
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {
@@ -29,20 +31,41 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Network-first so deploys show up right away, with offline cache fallback
+async function fetchAndCache(request) {
+  const response = await fetch(request);
+  if (response && response.status === 200 && response.type === "basic") {
+    const copy = response.clone();
+    await caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+  }
+  return response;
+}
+
+// Cache-first with a background update: cached launches work immediately even
+// on a bad connection, and the next launch picks up any newer deploy.
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
-  event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        if (res && res.status === 200 && res.type === "basic") {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(event.request).then((hit) => hit || caches.match("./index.html")))
-  );
+  const request = event.request;
+  const network = fetchAndCache(request).catch(() => null);
+
+  // Don't keep the worker alive forever on a stalled connection.
+  event.waitUntil(Promise.race([
+    network,
+    new Promise((resolve) => setTimeout(resolve, 10000))
+  ]).then(() => {}).catch(() => {}));
+
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+
+    // Navigations to "/" or "/index.html" should use the cached shell instead
+    // of waiting on a slow network.
+    if (request.mode === "navigate") {
+      const shell = await caches.match("./index.html");
+      if (shell) return shell;
+    }
+
+    return (await network) || Response.error();
+  })());
 });
 
 self.addEventListener("notificationclick", (event) => {

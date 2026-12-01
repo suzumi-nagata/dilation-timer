@@ -758,9 +758,14 @@
     applyTheme(getSavedTheme() || systemTheme());
   });
   // Match the blog: follow the OS only while no explicit choice is saved.
-  themeQuery.addEventListener("change", () => {
+  function onSystemThemeChange() {
     if (!getSavedTheme()) applyTheme(systemTheme());
-  });
+  }
+  if (typeof themeQuery.addEventListener === "function") {
+    themeQuery.addEventListener("change", onSystemThemeChange);
+  } else if (typeof themeQuery.addListener === "function") {
+    themeQuery.addListener(onSystemThemeChange);
+  }
 
   // State
   let dilatorLibrary = (() => {
@@ -779,8 +784,12 @@
     return DEFAULT_ROUTINE.map(s => ({ ...s }));
   })();
 
-  let dilationMuted = localStorage.getItem(MUTE_KEY) === "1";
-  let dilationCoachOn = localStorage.getItem(COACH_KEY) !== "0";
+  function safeStorageGet(key) {
+    try { return localStorage.getItem(key); } catch (_) { return null; }
+  }
+
+  let dilationMuted = safeStorageGet(MUTE_KEY) === "1";
+  let dilationCoachOn = safeStorageGet(COACH_KEY) !== "0";
   let coachMessages = DEFAULT_COACH_MESSAGES;
   let coachNextAt = 0;
   let coachQueue = [];
@@ -801,11 +810,11 @@
   let wakeLockSentinel = null;
 
   function saveLibrary() {
-    localStorage.setItem(LIB_KEY, JSON.stringify(dilatorLibrary));
+    try { localStorage.setItem(LIB_KEY, JSON.stringify(dilatorLibrary)); } catch (_) {}
   }
 
   function saveRoutine() {
-    localStorage.setItem(ROUTINE_KEY, JSON.stringify(dilatorRoutine));
+    try { localStorage.setItem(ROUTINE_KEY, JSON.stringify(dilatorRoutine)); } catch (_) {}
   }
 
   function findDilator(sizeId) {
@@ -972,6 +981,7 @@
 
   // Editable phrase lists; the built-in lines are the fallback.
   function loadPhrases(url, apply) {
+    if (typeof fetch !== "function") return;
     fetch(url, { cache: "no-cache" })
       .then(res => res.ok ? res.json() : null)
       .then(list => {
@@ -1238,7 +1248,7 @@
 
   function moveRoutineStep(fromIdx, toIdx) {
     if (fromIdx === toIdx || toIdx < 0 || toIdx >= dilatorRoutine.length) return;
-    const activeUid = dilatorRoutine[dilationIdx]?.uid;
+    const activeUid = (dilatorRoutine[dilationIdx] || {}).uid;
     const [moved] = dilatorRoutine.splice(fromIdx, 1);
     dilatorRoutine.splice(toIdx, 0, moved);
     saveRoutine();
@@ -1314,7 +1324,7 @@
   });
   document.getElementById("btnDilationMute").addEventListener("click", () => {
     dilationMuted = !dilationMuted;
-    localStorage.setItem(MUTE_KEY, dilationMuted ? "1" : "0");
+    try { localStorage.setItem(MUTE_KEY, dilationMuted ? "1" : "0"); } catch (_) {}
     renderUi(null);
   });
   document.getElementById("btnDilationCoach").addEventListener("click", () => {
@@ -1539,15 +1549,15 @@
         ? data.routine
         : [{ sizeId: nextLib[0].id, minutes: 10 }];
       const nextRoutine = rawRoutine.map((s, i) => ({
-        uid: (typeof s?.uid === "string" && s.uid.trim()) ? s.uid.trim() : `step-${Date.now()}-${i}`,
+        uid: (s && typeof s.uid === "string" && s.uid.trim()) ? s.uid.trim() : `step-${Date.now()}-${i}`,
         sizeId: (s && libIds.has(s.sizeId)) ? s.sizeId : nextLib[0].id,
-        minutes: Math.max(1, Math.min(90, Math.round(Number(s?.minutes) || 10)))
+        minutes: Math.max(1, Math.min(90, Math.round(Number(s && s.minutes) || 10)))
       }));
       dilatorLibrary = nextLib;
       dilatorRoutine = nextRoutine;
       if (typeof data.muted === "boolean") {
         dilationMuted = data.muted;
-        localStorage.setItem(MUTE_KEY, dilationMuted ? "1" : "0");
+        try { localStorage.setItem(MUTE_KEY, dilationMuted ? "1" : "0"); } catch (_) {}
       }
       saveLibrary();
       saveRoutine();
@@ -1562,7 +1572,7 @@
   // Keyboard shortcuts
   document.addEventListener("keydown", (e) => {
     const tag = (e.target && e.target.tagName || "").toUpperCase();
-    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(tag) || e.target?.isContentEditable;
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(tag) || (e.target && e.target.isContentEditable);
     if (typing) return;
     if (e.code === "Space" || e.key === " ") {
       e.preventDefault();
