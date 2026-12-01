@@ -271,7 +271,7 @@
     color: var(--text-muted);
   }
 
-  #dilationStatusText.coach-line {
+  #dilationStatusText {
     font-size: 15px;
     line-height: 1.45;
     color: var(--text);
@@ -370,6 +370,33 @@
   }
 
   .dilation-clock:hover { background: color-mix(in srgb, var(--bg-hover) 60%, transparent); }
+
+  .dilation-clock .clock-edit {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.04em;
+  }
+
+  .dilation-clock .clock-edit input {
+    width: 2.1ch;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 3px dashed var(--accent);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: center;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .dilation-clock .clock-edit input:focus {
+    border-bottom-style: solid;
+  }
 
   .dilation-progress {
     width: 100%;
@@ -581,13 +608,13 @@
         <span id="dilationTotalBadge" class="badge"></span>
       </div>
 
-      <div id="dilationClock" class="dilation-clock" title="Tap or press Space to start or pause">05:00</div>
+      <div id="dilationClock" class="dilation-clock" title="Tap to edit the remaining time" role="button" tabindex="0">05:00</div>
 
       <div class="dilation-progress">
         <div id="dilationProgressFill" class="dilation-progress-fill" style="width:0%;"></div>
       </div>
 
-      <div id="dilationStatusText" class="section-sub">Ready. Press Space or tap the timer to start.</div>
+      <div id="dilationStatusText" class="section-sub">Ready. Press Space or tap Start to begin.</div>
 
       <div class="dilation-controls">
         <button class="btn btn-lg btn-primary" id="btnDilationToggle">▶ Start</button>
@@ -598,7 +625,7 @@
       </div>
 
       <div class="kbd-hint">
-        <kbd>Space</kbd> start/pause, <kbd>N</kbd> next size, <kbd>R</kbd> reset size, or tap the timer.
+        <kbd>Space</kbd> start/pause, <kbd>N</kbd> next size, <kbd>R</kbd> reset size, or tap the clock to edit the time.
       </div>
     </div>
 
@@ -808,6 +835,7 @@
   let dilationTimer = null;
   let dilationSessionDone = false;
   let wakeLockSentinel = null;
+  let clockEditing = false;
 
   function saveLibrary() {
     try { localStorage.setItem(LIB_KEY, JSON.stringify(dilatorLibrary)); } catch (_) {}
@@ -942,7 +970,6 @@
     const status = document.getElementById("dilationStatusText");
     if (!status) return;
     status.textContent = "💬 " + msg;
-    status.classList.add("coach-line");
   }
 
   function alertsSupported() {
@@ -1019,7 +1046,7 @@
     dilationTotalStageSec = Math.max(1, Math.round((Number(cur.minutes) || 5) * 60));
     dilationRemainingSec = dilationTotalStageSec;
     saveSessionState();
-    renderUi(keepStatus ? null : "Ready. Press Space or tap the timer to start.");
+    renderUi(keepStatus ? null : "Ready. Press Space or tap Start to begin.");
   }
 
   function pauseTimer(statusText = "Paused.") {
@@ -1058,6 +1085,92 @@
   function toggleTimer() {
     if (dilationRunning) pauseTimer();
     else startTimer();
+  }
+
+  function finishClockEdit(apply) {
+    if (!clockEditing) return;
+    const wrap = document.querySelector("#dilationClock .clock-edit");
+    let next = null;
+    if (apply && wrap) {
+      const minInput = wrap.querySelector(".clock-edit-min");
+      const secInput = wrap.querySelector(".clock-edit-sec");
+      const minutes = Number(minInput.value);
+      const seconds = Number(secInput.value);
+      if (Number.isFinite(minutes) && Number.isFinite(seconds) &&
+          minutes >= 0 && seconds >= 0 && seconds < 60) {
+        const total = Math.round(minutes * 60 + seconds);
+        if (total >= 1 && total <= 90 * 60) next = total;
+      }
+    }
+    clockEditing = false;
+    if (next === null) {
+      if (apply) showToast("Enter a time between 00:01 and 90:00");
+      renderUi("Paused.");
+      return;
+    }
+    const delta = next - dilationRemainingSec;
+    dilationRemainingSec = next;
+    dilationTotalStageSec = Math.max(1, Math.round(dilationTotalStageSec + delta));
+    saveSessionState();
+    renderUi(`Time set to ${formatMmSs(next)}. Press Space to start.`);
+  }
+
+  function beginClockEdit() {
+    if (clockEditing) return;
+    if (dilationSessionDone) {
+      showToast("Session finished. Press Start again to restart.");
+      return;
+    }
+    if (dilationRunning) pauseTimer("Paused to edit the time.");
+    const clock = document.getElementById("dilationClock");
+    const total = Math.max(1, Math.round(dilationRemainingSec));
+    clockEditing = true;
+    clock.textContent = "";
+
+    const wrap = document.createElement("span");
+    wrap.className = "clock-edit";
+    const minInput = document.createElement("input");
+    minInput.className = "clock-edit-min";
+    minInput.type = "text";
+    minInput.inputMode = "numeric";
+    minInput.maxLength = 2;
+    minInput.value = String(Math.floor(total / 60)).padStart(2, "0");
+    minInput.setAttribute("aria-label", "Minutes");
+    const colon = document.createElement("span");
+    colon.textContent = ":";
+    const secInput = document.createElement("input");
+    secInput.className = "clock-edit-sec";
+    secInput.type = "text";
+    secInput.inputMode = "numeric";
+    secInput.maxLength = 2;
+    secInput.value = String(total % 60).padStart(2, "0");
+    secInput.setAttribute("aria-label", "Seconds");
+    wrap.append(minInput, colon, secInput);
+    clock.appendChild(wrap);
+
+    wrap.addEventListener("click", (e) => e.stopPropagation());
+    wrap.addEventListener("focusout", (e) => {
+      if (!wrap.contains(e.relatedTarget)) finishClockEdit(true);
+    });
+    wrap.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        finishClockEdit(true);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        finishClockEdit(false);
+      }
+    });
+    [minInput, secInput].forEach((input) => {
+      input.addEventListener("input", () => {
+        input.value = input.value.replace(/\D/g, "").slice(0, 2);
+      });
+      input.addEventListener("focus", () => input.select());
+    });
+    minInput.focus();
+    minInput.select();
   }
 
   function completeCurrentStage(silent = false) {
@@ -1198,9 +1311,7 @@
     document.getElementById("btnDilationMute").textContent = dilationMuted ? "🔇 Muted" : "🔔 Chime on";
     document.getElementById("btnDilationCoach").textContent = dilationCoachOn ? "💬 Messages on" : "🔕 Messages off";
     if (statusMsg !== null) {
-      const status = document.getElementById("dilationStatusText");
-      status.classList.remove("coach-line");
-      status.textContent = statusMsg;
+      document.getElementById("dilationStatusText").textContent = statusMsg;
     }
     renderClockOnly();
     renderRoutine();
@@ -1270,7 +1381,13 @@
     const pill = e.target.closest("[data-dilation-stage]");
     if (pill) loadStage(Number(pill.dataset.dilationStage));
   });
-  document.getElementById("dilationClock").addEventListener("click", toggleTimer);
+  document.getElementById("dilationClock").addEventListener("click", beginClockEdit);
+  document.getElementById("dilationClock").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      beginClockEdit();
+    }
+  });
   document.getElementById("btnDilationToggle").addEventListener("click", toggleTimer);
   document.getElementById("btnDilationPlus1").addEventListener("click", () => {
     dilationRemainingSec += 60;
@@ -1333,9 +1450,7 @@
     if (!dilationCoachOn) {
       coachNextAt = 0;
       if (dilationRunning) {
-        const status = document.getElementById("dilationStatusText");
-        status.classList.remove("coach-line");
-        status.textContent = "Running.";
+        document.getElementById("dilationStatusText").textContent = "Running.";
       }
     } else if (dilationRunning) {
       showCoachLine();
