@@ -1,4 +1,4 @@
-const CACHE_NAME = "dilation-timer-v14";
+const CACHE_NAME = "dilation-timer-v15";
 
 // The shell must cache for the service worker to install; everything else is
 // best-effort so a flaky connection can't abort the update.
