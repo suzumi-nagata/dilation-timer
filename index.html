@@ -433,6 +433,16 @@
     width: 100%;
   }
 
+  .session-note-head { margin-bottom: 4px; }
+  .session-note-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  .session-note-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 14px;
+  }
+
   .kbd-hint {
     font-size: 12px;
     color: var(--text-muted);
@@ -1355,6 +1365,9 @@
       font-size: 17px;
     }
     .kbd-hint { display: none; }
+    .session-note-actions { flex-direction: column-reverse; align-items: stretch; }
+    .session-note-actions .section-sub { text-align: center; }
+    .session-note-actions .btn { justify-content: center; }
     .routine-row { flex-wrap: wrap; gap: 8px; }
     .lib-row { flex-wrap: wrap; gap: 8px; }
     .routine-select { min-width: 150px; }
@@ -1419,6 +1432,36 @@
         <kbd>Space</kbd> start/pause, <kbd>N</kbd> next size, <kbd>R</kbd> reset size, or tap the clock to edit the time.
       </div>
     </div>
+
+    <section class="panel session-note-card" id="sessionNoteCard" aria-labelledby="sessionNoteTitle" hidden>
+      <div class="session-note-head">
+        <h2 id="sessionNoteTitle">Session finished. How was it?</h2>
+        <div class="section-sub" id="sessionNoteMeta"></div>
+      </div>
+
+      <div class="field-label">How easy was it?</div>
+      <fieldset style="border:0;padding:0;margin:0;">
+        <legend class="sr-only">Ease score, 0 very hard to 5 very easy, or no score</legend>
+        <div class="score-options" id="postSessionScoreOptions"></div>
+      </fieldset>
+      <div class="score-caption" id="postSessionScoreCaption" aria-live="polite">No score</div>
+      <div class="score-scale-hint">0 = very hard · 5 = very easy</div>
+
+      <div class="field-label">Dilators used</div>
+      <fieldset style="border:0;padding:0;margin:0;">
+        <legend class="sr-only">Dilators used</legend>
+        <div class="size-options" id="postSessionSizeOptions"></div>
+      </fieldset>
+
+      <label class="field-label" for="postSessionNotes">Notes</label>
+      <textarea id="postSessionNotes" class="history-textarea" maxlength="4000" rows="3" placeholder="Optional: how it felt, anything to remember..."></textarea>
+      <div class="notes-meta"><span id="postSessionNotesCount">0 / 4000</span></div>
+
+      <div class="session-note-actions">
+        <span class="section-sub" id="postSessionSaveStatus" role="status" aria-live="polite"></span>
+        <button type="button" class="btn btn-primary" id="btnPostSessionSave">Save details</button>
+      </div>
+    </section>
 
     <div class="panel">
       <div class="section-head">
@@ -1870,6 +1913,10 @@
   let dilationTimer = null;
   let dilationSessionDone = false;
   let currentRunId = null;
+  let dilationLastSessionId = null;
+  let postSessionFormId = null;
+  let postSessionFormDirty = false;
+  let postSessionFormChips = [];
   let wakeLockSentinel = null;
   let clockEditing = false;
 
@@ -1924,7 +1971,8 @@
         running: dilationRunning,
         sessionDone: dilationSessionDone,
         completed: [...dilationCompleted],
-        runId: currentRunId || null
+        runId: currentRunId || null,
+        lastSessionId: dilationLastSessionId || null
       }));
     } catch (_) {}
   }
@@ -2076,6 +2124,7 @@
     const cur = steps[dilationIdx];
     dilationRunning = false;
     dilationSessionDone = false;
+    dilationLastSessionId = null;
     dilationEndMs = 0;
     clearInterval(dilationTimer);
     releaseWakeLock();
@@ -2256,6 +2305,7 @@
         return;
       }
       currentRunId = (typeof saved.runId === "string" && saved.runId) ? saved.runId : null;
+      dilationLastSessionId = (typeof saved.lastSessionId === "string" && saved.lastSessionId) ? saved.lastSessionId : null;
       const validUids = new Set(steps.map(s => s.uid));
       dilationCompleted = new Set((Array.isArray(saved.completed) ? saved.completed : []).filter(u => validUids.has(u)));
       dilationIdx = Math.max(0, Math.min(Number(saved.idx) || 0, steps.length - 1));
@@ -2290,6 +2340,10 @@
         dilationRemainingSec = 0;
         dilationSessionDone = true;
         dilationRunning = false;
+        if (!dilationLastSessionId && currentRunId &&
+            historySessions.some(session => session.id === currentRunId)) {
+          dilationLastSessionId = currentRunId;
+        }
         renderUi("Session finished.");
         return;
       }
@@ -2334,6 +2388,102 @@
     fill.style.background = cur.color || "var(--pink)";
   }
 
+  function updatePostSessionNotesCount() {
+    const notes = document.getElementById("postSessionNotes");
+    document.getElementById("postSessionNotesCount").textContent = `${notes.value.length} / ${HISTORY_MAX_NOTES}`;
+  }
+
+  function populatePostSessionForm(session) {
+    document.getElementById("sessionNoteMeta").textContent =
+      `Saved to history · ${formatFeedDate(session.date)} · ${session.time}`;
+    const scoreOptions = [
+      `<label class="score-option score-none"><input type="radio" name="postSessionScore" value="" aria-label="No score"${session.score == null ? " checked" : ""} /><span>No score</span></label>`
+    ];
+    for (let score = 0; score <= 5; score++) {
+      scoreOptions.push(
+        `<label class="score-option" data-score="${score}"><input type="radio" name="postSessionScore" value="${score}" aria-label="${esc(`${score} - ${SCORE_LABELS[score]}`)}"${session.score === score ? " checked" : ""} /><span>${score}</span></label>`
+      );
+    }
+    document.getElementById("postSessionScoreOptions").innerHTML = scoreOptions.join("");
+    document.getElementById("postSessionScoreCaption").textContent = scoreLabel(session.score);
+    postSessionFormChips = buildEditorChips(session);
+    document.getElementById("postSessionSizeOptions").innerHTML = postSessionFormChips.map((chip, index) => `
+      <label class="size-chip${chip.orphan ? " orphan" : ""}" title="${esc(chip.name)}${chip.orphan ? " (removed from library)" : ""}">
+        <input type="checkbox" value="${index}"${chip.selected ? " checked" : ""} />
+        <span><i class="dot" style="background:${esc(chip.color)}"></i>${esc(chip.name)}${chip.orphan ? ' <span class="sr-only">(removed from library)</span>' : ""}</span>
+      </label>`).join("");
+    document.getElementById("postSessionNotes").value = session.notes;
+    updatePostSessionNotesCount();
+  }
+
+  function renderSessionNoteCard() {
+    const card = document.getElementById("sessionNoteCard");
+    const session = (dilationSessionDone && dilationLastSessionId)
+      ? historySessions.find(s => s.id === dilationLastSessionId)
+      : null;
+    if (!session) {
+      card.hidden = true;
+      postSessionFormId = null;
+      postSessionFormDirty = false;
+      document.getElementById("postSessionSaveStatus").textContent = "";
+      return;
+    }
+    card.hidden = false;
+    const changed = postSessionFormId !== session.id;
+    if (changed) {
+      postSessionFormDirty = false;
+      document.getElementById("postSessionSaveStatus").textContent = "";
+    }
+    if (changed || !postSessionFormDirty) {
+      populatePostSessionForm(session);
+      postSessionFormId = session.id;
+    }
+  }
+
+  function markPostSessionDirty() {
+    postSessionFormDirty = true;
+    document.getElementById("postSessionSaveStatus").textContent = "";
+  }
+
+  function savePostSessionDetails() {
+    const session = historySessions.find(s => s.id === dilationLastSessionId);
+    if (!session) return;
+    const checkedScore = document.querySelector('#postSessionScoreOptions input[name="postSessionScore"]:checked');
+    const score = checkedScore && checkedScore.value !== "" ? Number(checkedScore.value) : null;
+    const sizes = [...document.querySelectorAll("#postSessionSizeOptions input:checked")]
+      .map(input => postSessionFormChips[Number(input.value)])
+      .filter(Boolean)
+      .map(chip => ({
+        id: chip.id,
+        name: chip.name,
+        color: safeColor(chip.color, "#b063e0")
+      }))
+      .slice(0, HISTORY_MAX_SIZES);
+    session.score = isScore(score) ? score : null;
+    session.sizes = sizes;
+    session.notes = document.getElementById("postSessionNotes").value.slice(0, HISTORY_MAX_NOTES).trim();
+    session.updatedAt = new Date().toISOString();
+    const stored = saveHistory();
+    postSessionFormDirty = false;
+    postSessionFormId = session.id;
+    renderHistory();
+    document.getElementById("postSessionSaveStatus").textContent =
+      stored ? "Saved ✓" : "Saved for this visit only";
+    showToast(stored ? "Session details saved" : "Saved for this visit only (storage is blocked)");
+  }
+
+  function focusPostSessionForm(sessionId) {
+    const session = sessionId ? historySessions.find(s => s.id === sessionId) : null;
+    const card = document.getElementById("sessionNoteCard");
+    if (!session || card.hidden) return;
+    try { card.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {
+      try { card.scrollIntoView(); } catch (_) {}
+    }
+    requestAnimationFrame(() => {
+      try { document.getElementById("postSessionNotes").focus({ preventScroll: true }); } catch (_) {}
+    });
+  }
+
   function renderUi(statusMsg = null) {
     const steps = resolvedRoutine();
     if (dilationIdx >= steps.length) dilationIdx = 0;
@@ -2359,6 +2509,7 @@
     document.getElementById("btnDilationAlerts").textContent = alertsActive() ? "📲 Alerts on" : "📲 Alerts off";
     document.getElementById("btnDilationMute").textContent = dilationMuted ? "🔇 Muted" : "🔔 Chime on";
     document.getElementById("btnDilationCoach").textContent = dilationCoachOn ? "💬 Messages on" : "🔕 Messages off";
+    renderSessionNoteCard();
     if (statusMsg !== null) {
       document.getElementById("dilationStatusText").textContent = statusMsg;
     }
@@ -3056,6 +3207,7 @@
     renderHistorySummary();
     if (opts.chart !== false) renderHistoryChart();
     renderHistoryNotesView();
+    renderSessionNoteCard();
   }
 
   function renderHistoryCalendar() {
@@ -3653,7 +3805,9 @@
   function autoLogCompletedSession(completedAtMs) {
     const id = currentRunId || newId();
     if (historySessions.some(session => session.id === id)) {
+      dilationLastSessionId = id;
       currentRunId = null;
+      saveSessionState();
       return;
     }
     const sizes = [];
@@ -3683,14 +3837,16 @@
       updatedAt: iso
     };
     historySessions.push(session);
+    dilationLastSessionId = id;
     const stored = saveHistory();
     currentRunId = null;
+    saveSessionState();
     renderHistory();
     showToast(
       stored ? "Session saved to history" : "Session saved for this visit only (storage is blocked)",
       {
         actionLabel: "Add details",
-        onAction: () => openHistoryEditor(session.date, id, "close"),
+        onAction: () => focusPostSessionForm(id),
         duration: 12000
       }
     );
@@ -3770,6 +3926,22 @@
   document.getElementById("btnLogSession").addEventListener("click", () => {
     openHistoryEditor(todayKey(), null, "close");
   });
+  const sessionNoteCardEl = document.getElementById("sessionNoteCard");
+  sessionNoteCardEl.addEventListener("input", (e) => {
+    if (e.target.id !== "postSessionNotes") return;
+    updatePostSessionNotesCount();
+    markPostSessionDirty();
+  });
+  sessionNoteCardEl.addEventListener("change", (e) => {
+    if (e.target.name === "postSessionScore") {
+      document.getElementById("postSessionScoreCaption").textContent =
+        scoreLabel(e.target.value === "" ? null : Number(e.target.value));
+      markPostSessionDirty();
+      return;
+    }
+    if (e.target.matches("#postSessionSizeOptions input")) markPostSessionDirty();
+  });
+  document.getElementById("btnPostSessionSave").addEventListener("click", savePostSessionDetails);
   historyCalendarBodyEl.addEventListener("click", (e) => {
     const button = e.target.closest(".cal-day");
     if (!button || button.disabled) return;
