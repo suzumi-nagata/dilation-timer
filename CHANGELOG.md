@@ -2,6 +2,14 @@
 
 Notable changes to Dilation Timer, newest first. Dates are YYYY-MM-DD.
 
+## 2026-12-15
+
+### Added
+- A "Save & reset session" button on the post-session details card saves the score, dilators, and notes, then resets the timer to the first size.
+
+### Fixed
+- Saving post-session details updates the ease trend chart even when the app was left open past the end of the original 90-day range; the default range now follows today until a custom From/To range is chosen.
+
 ## 2026-12-02
 
 ### Added

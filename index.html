@@ -1459,6 +1459,7 @@
 
       <div class="session-note-actions">
         <span class="section-sub" id="postSessionSaveStatus" role="status" aria-live="polite"></span>
+        <button type="button" class="btn" id="btnPostSessionSaveReset">Save &amp; reset session</button>
         <button type="button" class="btn btn-primary" id="btnPostSessionSave">Save details</button>
       </div>
     </section>
@@ -2445,9 +2446,9 @@
     document.getElementById("postSessionSaveStatus").textContent = "";
   }
 
-  function savePostSessionDetails() {
+  function commitPostSessionDetails() {
     const session = historySessions.find(s => s.id === dilationLastSessionId);
-    if (!session) return;
+    if (!session) return null;
     const checkedScore = document.querySelector('#postSessionScoreOptions input[name="postSessionScore"]:checked');
     const score = checkedScore && checkedScore.value !== "" ? Number(checkedScore.value) : null;
     const sizes = [...document.querySelectorAll("#postSessionSizeOptions input:checked")]
@@ -2467,9 +2468,32 @@
     postSessionFormDirty = false;
     postSessionFormId = session.id;
     renderHistory();
+    return stored;
+  }
+
+  function savePostSessionDetails() {
+    const stored = commitPostSessionDetails();
+    if (stored === null) return;
     document.getElementById("postSessionSaveStatus").textContent =
       stored ? "Saved ✓" : "Saved for this visit only";
     showToast(stored ? "Session details saved" : "Saved for this visit only (storage is blocked)");
+  }
+
+  function resetEntireSession() {
+    dilationCompleted.clear();
+    currentRunId = null;
+    loadStage(0);
+  }
+
+  function savePostSessionDetailsAndReset() {
+    const stored = commitPostSessionDetails();
+    if (stored === null) return;
+    resetEntireSession();
+    showToast(
+      stored
+        ? "Session details saved and session reset"
+        : "Saved for this visit only (storage is blocked); session reset"
+    );
   }
 
   function focusPostSessionForm(sessionId) {
@@ -2607,11 +2631,7 @@
     }
   });
   document.getElementById("btnDilationResetStage").addEventListener("click", () => loadStage(dilationIdx));
-  document.getElementById("btnDilationResetAll").addEventListener("click", () => {
-    dilationCompleted.clear();
-    currentRunId = null;
-    loadStage(0);
-  });
+  document.getElementById("btnDilationResetAll").addEventListener("click", resetEntireSession);
   document.getElementById("btnDilationAlerts").addEventListener("click", async () => {
     if (alertsActive()) {
       dilationAlertsOn = false;
@@ -2895,6 +2915,7 @@
   const initialTrendRange = defaultTrendRange();
   let historyTrendFrom = initialTrendRange.from;
   let historyTrendTo = initialTrendRange.to;
+  let historyTrendAuto = true;
 
   function pad2(n) {
     return String(n).padStart(2, "0");
@@ -3336,6 +3357,11 @@
 
   function renderHistoryChart() {
     if (historyTab !== "calendar") return;
+    if (historyTrendAuto) {
+      const range = defaultTrendRange();
+      historyTrendFrom = range.from;
+      historyTrendTo = range.to;
+    }
     syncTrendRangeInputs();
     const startKey = historyTrendFrom;
     const endKey = historyTrendTo;
@@ -3888,6 +3914,8 @@
       from = to;
       to = swap;
     }
+    const defaults = defaultTrendRange();
+    historyTrendAuto = from === defaults.from && to === defaults.to;
     historyTrendFrom = from;
     historyTrendTo = to;
     syncTrendRangeInputs();
@@ -3907,6 +3935,7 @@
   historyTrendFromEl.addEventListener("change", commitTrendRange);
   historyTrendToEl.addEventListener("change", commitTrendRange);
   historyTrendResetEl.addEventListener("click", () => {
+    historyTrendAuto = true;
     const range = defaultTrendRange();
     historyTrendFrom = range.from;
     historyTrendTo = range.to;
@@ -3942,6 +3971,7 @@
     if (e.target.matches("#postSessionSizeOptions input")) markPostSessionDirty();
   });
   document.getElementById("btnPostSessionSave").addEventListener("click", savePostSessionDetails);
+  document.getElementById("btnPostSessionSaveReset").addEventListener("click", savePostSessionDetailsAndReset);
   historyCalendarBodyEl.addEventListener("click", (e) => {
     const button = e.target.closest(".cal-day");
     if (!button || button.disabled) return;
