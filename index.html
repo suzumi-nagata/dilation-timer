@@ -867,6 +867,22 @@
 
   .trend-date-input:focus { border-color: var(--accent); }
   [data-theme="light"] .trend-date-input { color-scheme: light; }
+  .trend-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+  }
+  .trend-toggle input {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
   .trend-range .btn { margin-left: auto; }
   .trend-chart svg { display: block; width: 100%; height: auto; }
   .trend-dates {
@@ -876,6 +892,27 @@
     font-size: 10.5px;
     color: var(--text-dim);
     margin-top: 1px;
+  }
+
+  .trend-dilator-legend {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-top: 5px;
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .trend-dilator-legend .trend-dilator-note { color: var(--text-dim); }
+  .trend-dilator-legend .trend-dilator-item { display: inline-flex; align-items: center; gap: 4px; }
+  .trend-dilator-legend .trend-dilator-item i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
   }
 
   .trend-empty { padding: 14px 4px; text-align: center; font-size: 12px; color: var(--text-muted); }
@@ -1519,10 +1556,15 @@
           <input type="date" id="historyTrendFrom" class="trend-date-input" />
           <label for="historyTrendTo">To</label>
           <input type="date" id="historyTrendTo" class="trend-date-input" />
+          <label class="trend-toggle" for="historyTrendDilators" title="Color each day by the largest dilator used that day">
+            <input type="checkbox" id="historyTrendDilators" />
+            <span>📏 Color by largest dilator</span>
+          </label>
           <button type="button" class="btn btn-sm" id="historyTrendReset">Last 90 days</button>
         </div>
         <div class="trend-chart" id="historyTrendChart"></div>
         <div class="trend-dates" id="historyTrendDates"></div>
+        <div class="trend-dilator-legend" id="historyTrendDilatorLegend" hidden></div>
       </figure>
       </div>
 
@@ -1664,6 +1706,7 @@
   const COACH_KEY = "dilation-timer-coach";
   const ALERTS_KEY = "dilation-timer-alerts";
   const NOTES_PAGE_KEY = "dilation-timer-notes-page-size";
+  const TREND_DILATORS_KEY = "dilation-timer-trend-dilators";
   const SESSION_KEY = "dilation-timer-session-v1";
   const HISTORY_KEY = "dilation-timer-history-v1";
   const HISTORY_MAX_SESSIONS = 10000;
@@ -1857,6 +1900,10 @@
       notesPageSize = NOTES_PAGE_SIZES.includes(saved) ? saved : 5;
       notesShown = notesPageSize;
       renderHistoryNotesView();
+    }
+    if (e.key === null || e.key === TREND_DILATORS_KEY) {
+      historyTrendDilators = safeStorageGet(TREND_DILATORS_KEY) === "1";
+      renderHistoryChart();
     }
   });
   // Match the blog: follow the OS only while no explicit choice is saved.
@@ -2847,9 +2894,11 @@
   const historyTrendStatsEl = document.getElementById("historyTrendStats");
   const historyTrendChartEl = document.getElementById("historyTrendChart");
   const historyTrendDatesEl = document.getElementById("historyTrendDates");
+  const historyTrendDilatorLegendEl = document.getElementById("historyTrendDilatorLegend");
   const historyTrendFromEl = document.getElementById("historyTrendFrom");
   const historyTrendToEl = document.getElementById("historyTrendTo");
   const historyTrendResetEl = document.getElementById("historyTrendReset");
+  const historyTrendDilatorsEl = document.getElementById("historyTrendDilators");
   const historyTabsEl = document.getElementById("historyTabs");
   const historyTabCalendarEl = document.getElementById("historyTabCalendar");
   const historyTabNotesEl = document.getElementById("historyTabNotes");
@@ -2916,6 +2965,7 @@
   let historyTrendFrom = initialTrendRange.from;
   let historyTrendTo = initialTrendRange.to;
   let historyTrendAuto = true;
+  let historyTrendDilators = safeStorageGet(TREND_DILATORS_KEY) === "1";
 
   function pad2(n) {
     return String(n).padStart(2, "0");
@@ -3355,6 +3405,64 @@
       (rated ? ` · avg ease ${formatAvg(sum / rated)}` : "");
   }
 
+  function compareTrendDilators(a, b) {
+    if (a.order !== b.order) {
+      if (a.order === Infinity) return 1;
+      if (b.order === Infinity) return -1;
+      return a.order - b.order;
+    }
+    return a.name.localeCompare(b.name);
+  }
+
+  function trendDilatorIdentity(snapshot) {
+    const index = dilatorLibrary.findIndex(item => libraryMatchesSnapshot(item, snapshot));
+    return {
+      key: index !== -1 ? "lib:" + dilatorLibrary[index].id : "name:" + snapshot.name.toLowerCase(),
+      order: index !== -1 ? index : Infinity,
+      matched: index !== -1,
+      name: snapshot.name,
+      color: safeColor(snapshot.color, SIZE_PALETTE[0])
+    };
+  }
+
+  function dayDilatorSummary(sessions) {
+    const byKey = new Map();
+    let largest = null;
+    let orphan = null;
+    for (const session of sessions) {
+      const stamp = `${session.time || ""}|${session.createdAt || ""}`;
+      for (const snapshot of session.sizes) {
+        if (!snapshot || typeof snapshot.name !== "string" || !snapshot.name) continue;
+        const info = trendDilatorIdentity(snapshot);
+        const existing = byKey.get(info.key);
+        if (!existing) {
+          byKey.set(info.key, { ...info, stamp });
+        } else if (stamp >= existing.stamp) {
+          existing.name = info.name;
+          existing.color = info.color;
+          existing.stamp = stamp;
+        }
+        if (info.matched) {
+          if (!largest || info.order > largest.order) {
+            largest = { key: info.key, order: info.order };
+          }
+        } else if (!largest) {
+          // With no library match to rank by, fall back to the last snapshot
+          // in routine order (sessions list sizes in routine order).
+          orphan = { key: info.key, order: Infinity };
+        }
+      }
+    }
+    const all = [...byKey.values()].sort(compareTrendDilators);
+    let largestDilator = null;
+    const chosen = largest || orphan;
+    if (chosen) {
+      const entry = byKey.get(chosen.key);
+      largestDilator = { key: entry.key, name: entry.name, color: entry.color, order: entry.order };
+    }
+    return { all, largest: largestDilator };
+  }
+
   function renderHistoryChart() {
     if (historyTab !== "calendar") return;
     if (historyTrendAuto) {
@@ -3363,6 +3471,9 @@
       historyTrendTo = range.to;
     }
     syncTrendRangeInputs();
+    historyTrendDilatorsEl.checked = historyTrendDilators;
+    historyTrendDilatorLegendEl.hidden = true;
+    historyTrendDilatorLegendEl.innerHTML = "";
     const startKey = historyTrendFrom;
     const endKey = historyTrendTo;
     if (!parseDateKey(startKey) || !parseDateKey(endKey)) return;
@@ -3379,7 +3490,15 @@
         rated++;
       }
       if (!rated) continue;
-      points.push({ key, avg: sum / rated, sessions: list.length, rated });
+      const summary = dayDilatorSummary(list);
+      points.push({
+        key,
+        avg: sum / rated,
+        sessions: list.length,
+        rated,
+        dilators: summary.all,
+        largest: summary.largest
+      });
     }
     points.sort((a, b) => a.key.localeCompare(b.key));
 
@@ -3400,6 +3519,7 @@
     historyTrendStatsEl.textContent =
       `${points.length} scored day${points.length === 1 ? "" : "s"} · avg ease ${formatAvg(overall)}`;
 
+    const colorByDilator = historyTrendDilators;
     const measuredWidth = historyTrendChartEl.clientWidth;
     if (measuredWidth > 0) lastHistoryChartWidth = measuredWidth;
     const width = Math.max(240, Math.round(measuredWidth || lastHistoryChartWidth || 320));
@@ -3431,17 +3551,45 @@
       .join(" ");
 
     const dotStep = Math.max(1, Math.ceil(points.length / 400));
-    const dots = points
-      .filter((point, index) => index % dotStep === 0 || index === points.length - 1)
-      .map(point => {
-        const x = xOf(point.key).toFixed(1);
-        const y = yOf(point.avg).toFixed(1);
-        const bucket = Math.max(0, Math.min(5, Math.round(point.avg)));
-        const tip = `${formatFeedDate(point.key)}: avg ease ${formatAvg(point.avg)} (${point.rated} rated session${point.rated === 1 ? "" : "s"}${point.sessions > point.rated ? ` of ${point.sessions}` : ""})`;
-        return `<circle cx="${x}" cy="${y}" r="4.2" style="fill:var(--score-${bucket})" stroke="var(--bg-card)" stroke-width="1.4"><title>${esc(tip)}</title></circle>`;
-      }).join("");
+    const sampledPoints = points.filter((point, index) =>
+      index % dotStep === 0 || index === points.length - 1
+    );
+    const dots = sampledPoints.map(point => {
+      const x = xOf(point.key).toFixed(1);
+      const y = yOf(point.avg).toFixed(1);
+      const bucket = Math.max(0, Math.min(5, Math.round(point.avg)));
+      const used = point.dilators.map(item => item.name);
+      let tip = `${formatFeedDate(point.key)}: avg ease ${formatAvg(point.avg)} (${point.rated} rated session${point.rated === 1 ? "" : "s"}${point.sessions > point.rated ? ` of ${point.sessions}` : ""})`;
+      if (used.length) tip += ` · ${used.join(", ")}`;
+      else if (colorByDilator) tip += " · no dilators recorded";
+      const fill = colorByDilator
+        ? (point.largest ? esc(point.largest.color) : "var(--text-dim)")
+        : `var(--score-${bucket})`;
+      return `<circle cx="${x}" cy="${y}" r="4.2" style="fill:${fill}" stroke="var(--bg-card)" stroke-width="1.4"><title>${esc(tip)}</title></circle>`;
+    }).join("");
 
-    const aria = `Ease trend from ${formatFeedDate(startKey)} to ${formatFeedDate(endKey)}: ${points.length} scored days, average ${formatAvg(overall)} out of 5`;
+    const legendItems = [];
+    if (colorByDilator) {
+      const seen = new Map();
+      for (const point of sampledPoints) {
+        if (!point.largest || seen.has(point.largest.key)) continue;
+        seen.set(point.largest.key, point.largest);
+      }
+      legendItems.push(...[...seen.values()].sort(compareTrendDilators));
+    }
+    if (legendItems.length) {
+      historyTrendDilatorLegendEl.hidden = false;
+      historyTrendDilatorLegendEl.innerHTML =
+        '<span class="trend-dilator-note">Dot color = largest dilator:</span>' +
+        legendItems.map(item =>
+          `<span class="trend-dilator-item"><i style="background:${esc(item.color)}"></i>${esc(item.name)}</span>`
+        ).join("");
+    }
+
+    let aria = `Ease trend from ${formatFeedDate(startKey)} to ${formatFeedDate(endKey)}: ${points.length} scored days, average ${formatAvg(overall)} out of 5`;
+    if (legendItems.length) {
+      aria += `. Dot colors show the largest dilator used each day: ${legendItems.map(item => item.name).join(", ")}`;
+    }
     historyTrendChartEl.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${esc(aria)}">${grid}${yLabels}${points.length > 1 ? `<polyline points="${linePoints}" fill="none" stroke="var(--text-dim)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" opacity="0.55" />` : ""}${dots}</svg>`;
   }
 
@@ -3940,6 +4088,11 @@
     historyTrendFrom = range.from;
     historyTrendTo = range.to;
     syncTrendRangeInputs();
+    renderHistoryChart();
+  });
+  historyTrendDilatorsEl.addEventListener("change", () => {
+    historyTrendDilators = historyTrendDilatorsEl.checked;
+    safeStorageSet(TREND_DILATORS_KEY, historyTrendDilators ? "1" : "0");
     renderHistoryChart();
   });
   document.getElementById("historyPrevMonth").addEventListener("click", () => changeHistoryMonth(-1));

@@ -15,7 +15,7 @@ Live page: https://suzumi-nagata.github.io/dilation-timer/
 - Separate **Calendar** and **Notes** tabs: browse progress or read every note with its date, time, and score. Notes loads 5 at a time (configurable to 10, 20, 30, or 50 per page) with a **Load more** button, so a large history stays fast.
 - Finished timer sessions are logged automatically; tap a day to add details, or use **+ Log session** with the editor's date and time fields to backfill any past date
 - Times are shown as 24-hour; the editor uses your device's native time picker, whose display follows the locale
-- Calendar tinting by daily average ease plus a trend chart with 0–5 score labels and an adjustable From/To date range (last 90 days by default)
+- Calendar tinting by daily average ease plus a trend chart with 0–5 score labels and an adjustable From/To date range (last 90 days by default); a "Color by largest dilator" checkbox colors each day's dot by the largest dilator used that day, with a color legend and the day's dilators in the tooltip
 - Backup export includes the library, routine, and session history; import can merge or replace history
 - Optional audio chime and Screen Wake Lock while running
 - Optional motivational and breathing reminders at random intervals (editable in `support_messages.json`)

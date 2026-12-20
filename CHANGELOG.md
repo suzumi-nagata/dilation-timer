@@ -2,6 +2,11 @@
 
 Notable changes to Dilation Timer, newest first. Dates are YYYY-MM-DD.
 
+## 2026-12-20
+
+### Added
+- A "Color by largest dilator" checkbox on the ease trend chart colors each scored day's dot by the largest dilator used that day (ordered by the dilator library), so harder days can be matched to the dilators used. A legend under the chart lists the colors, tooltips list the day's dilators, and the toggle is remembered locally.
+
 ## 2026-12-15
 
 ### Added
