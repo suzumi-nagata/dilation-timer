@@ -2,6 +2,11 @@
 
 Notable changes to Dilation Timer, newest first. Dates are YYYY-MM-DD.
 
+## 2026-12-24
+
+### Added
+- The Notes tab now lists every session, including ones without a note, so scores and dilators can be scanned across the whole history. Empty sessions show a "No note yet" card; clicking it opens the session editor to add a note. A "Show empty notes" checkbox (remembered locally) hides sessions without notes when unchecked.
+
 ## 2026-12-20
 
 ### Added

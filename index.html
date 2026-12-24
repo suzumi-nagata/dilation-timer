@@ -939,10 +939,16 @@
   .notes-toolbar {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
     margin: 0 0 10px;
     font-size: 11px;
     color: var(--text-muted);
+  }
+
+  .notes-toolbar .trend-toggle {
+    margin-left: auto;
+    min-height: 30px;
   }
 
   .notes-page-size {
@@ -1020,6 +1026,11 @@
     color: var(--text-muted);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .note-text-empty {
+    font-style: italic;
+    color: var(--text-dim);
   }
 
   .day-empty,
@@ -1570,7 +1581,7 @@
 
       <div id="historyNotesView" role="tabpanel" aria-labelledby="historyTabNotes" hidden>
         <div class="trend-head">
-          <h3>All notes</h3>
+          <h3>All sessions</h3>
           <span class="trend-stats" id="historyNotesViewCount"></span>
         </div>
         <div class="notes-toolbar">
@@ -1583,6 +1594,10 @@
             <option value="50">50</option>
           </select>
           <span>per page</span>
+          <label class="trend-toggle" for="historyNotesShowEmpty" title="Include sessions that have no note">
+            <input type="checkbox" id="historyNotesShowEmpty" checked />
+            <span>📝 Show empty notes</span>
+          </label>
         </div>
         <ul class="notes-feed-list" id="historyNotesList"></ul>
         <div class="notes-more" id="historyNotesMore" hidden>
@@ -1706,6 +1721,7 @@
   const COACH_KEY = "dilation-timer-coach";
   const ALERTS_KEY = "dilation-timer-alerts";
   const NOTES_PAGE_KEY = "dilation-timer-notes-page-size";
+  const NOTES_SHOW_EMPTY_KEY = "dilation-timer-notes-show-empty";
   const TREND_DILATORS_KEY = "dilation-timer-trend-dilators";
   const SESSION_KEY = "dilation-timer-session-v1";
   const HISTORY_KEY = "dilation-timer-history-v1";
@@ -1899,6 +1915,10 @@
       const saved = Number(safeStorageGet(NOTES_PAGE_KEY));
       notesPageSize = NOTES_PAGE_SIZES.includes(saved) ? saved : 5;
       notesShown = notesPageSize;
+      renderHistoryNotesView();
+    }
+    if (e.key === null || e.key === NOTES_SHOW_EMPTY_KEY) {
+      historyNotesShowEmpty = safeStorageGet(NOTES_SHOW_EMPTY_KEY) !== "0";
       renderHistoryNotesView();
     }
     if (e.key === null || e.key === TREND_DILATORS_KEY) {
@@ -2911,6 +2931,7 @@
   const historyNotesMoreTextEl = document.getElementById("historyNotesMoreText");
   const historyNotesLoadMoreEl = document.getElementById("historyNotesLoadMore");
   const historyNotesPageSizeEl = document.getElementById("historyNotesPageSize");
+  const historyNotesShowEmptyEl = document.getElementById("historyNotesShowEmpty");
   const historyDialogEl = document.getElementById("historyDialog");
   const historyDialogTitleEl = document.getElementById("historyDialogTitle");
   const historyBackBtn = document.getElementById("historyBack");
@@ -2961,6 +2982,7 @@
     return NOTES_PAGE_SIZES.includes(saved) ? saved : 5;
   })();
   let notesShown = notesPageSize;
+  let historyNotesShowEmpty = safeStorageGet(NOTES_SHOW_EMPTY_KEY) !== "0";
   const initialTrendRange = defaultTrendRange();
   let historyTrendFrom = initialTrendRange.from;
   let historyTrendTo = initialTrendRange.to;
@@ -3594,35 +3616,45 @@
   }
 
   function renderHistoryNotesView() {
-    const notes = historySessions.filter(session => session.notes && session.notes.trim());
-    const count = notes.length;
-    historyNotesTabCountEl.textContent = count ? String(count) : "";
-    historyNotesTabCountEl.hidden = !count;
-    historyNotesViewCountEl.textContent = count ? `${count} note${count === 1 ? "" : "s"}` : "";
+    const all = historySessions.slice();
+    const noteCount = all.filter(session => session.notes && session.notes.trim()).length;
+    const listed = historyNotesShowEmpty ? all : all.filter(session => session.notes && session.notes.trim());
+    const total = listed.length;
+    historyNotesTabCountEl.textContent = noteCount ? String(noteCount) : "";
+    historyNotesTabCountEl.hidden = !noteCount;
+    historyNotesViewCountEl.textContent = !total
+      ? ""
+      : historyNotesShowEmpty
+        ? `${total} session${total === 1 ? "" : "s"}${noteCount ? ` · ${noteCount} note${noteCount === 1 ? "" : "s"}` : ""}`
+        : `${total} note${total === 1 ? "" : "s"}`;
     historyNotesPageSizeEl.value = String(notesPageSize);
+    historyNotesShowEmptyEl.checked = historyNotesShowEmpty;
     if (historyTab !== "notes") return;
-    if (!count) {
-      historyNotesListEl.innerHTML = '<li class="notes-empty">Notes you add to a session will appear here.</li>';
+    if (!total) {
+      historyNotesListEl.innerHTML = historyNotesShowEmpty
+        ? '<li class="notes-empty">Sessions you log will appear here.</li>'
+        : '<li class="notes-empty">No notes yet. Notes you add to a session will appear here.</li>';
       historyNotesMoreEl.hidden = true;
       return;
     }
-    notes.sort((a, b) =>
+    listed.sort((a, b) =>
       b.date.localeCompare(a.date) ||
       String(b.time || "").localeCompare(String(a.time || "")) ||
       timeValue(b.updatedAt) - timeValue(a.updatedAt)
     );
-    const shown = notes.slice(0, notesShown);
+    const shown = listed.slice(0, notesShown);
     historyNotesListEl.innerHTML = shown.map(noteRowHtml).join("");
-    const hasMore = count > shown.length;
+    const hasMore = total > shown.length;
     historyNotesMoreEl.hidden = !hasMore;
     if (hasMore) {
-      historyNotesMoreTextEl.textContent = `Showing ${shown.length} of ${count} notes`;
+      historyNotesMoreTextEl.textContent = `Showing ${shown.length} of ${total} ${historyNotesShowEmpty ? "sessions" : "notes"}`;
     }
   }
 
   function noteRowHtml(session) {
     const easeColor = session.score == null ? "var(--text-dim)" : `var(--score-${session.score})`;
     const scoreText = session.score == null ? "–" : String(session.score);
+    const hasNote = !!(session.notes && session.notes.trim());
     const sizes = session.sizes.length
       ? `<span class="session-sizes">${session.sizes.map(size =>
           `<span class="session-size"><i class="dot" style="background:${esc(safeColor(size.color, "var(--text-dim)"))}"></i>${esc(size.name)}</span>`
@@ -3636,9 +3668,11 @@
           <span class="note-score" aria-hidden="true">${scoreText}</span>
           <span class="sr-only">${esc(scoreLabel(session.score))}</span>
         </span>
-        <span class="note-edit-hint" aria-hidden="true">Edit</span>
+        <span class="note-edit-hint" aria-hidden="true">${hasNote ? "Edit" : "Add note"}</span>
       </span>
-      <span class="note-text">${esc(session.notes)}</span>
+      ${hasNote
+        ? `<span class="note-text">${esc(session.notes)}</span>`
+        : '<span class="note-text note-text-empty">No note yet</span>'}
       ${sizes}
     </button></li>`;
   }
@@ -4225,6 +4259,11 @@
     notesPageSize = NOTES_PAGE_SIZES.includes(value) ? value : 5;
     notesShown = notesPageSize;
     try { localStorage.setItem(NOTES_PAGE_KEY, String(notesPageSize)); } catch (_) {}
+    renderHistoryNotesView();
+  });
+  historyNotesShowEmptyEl.addEventListener("change", () => {
+    historyNotesShowEmpty = historyNotesShowEmptyEl.checked;
+    safeStorageSet(NOTES_SHOW_EMPTY_KEY, historyNotesShowEmpty ? "1" : "0");
     renderHistoryNotesView();
   });
   historyFormEl.addEventListener("submit", (e) => {
